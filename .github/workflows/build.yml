@@ -59,7 +59,7 @@ jobs:
           flutter build apk --release
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
           keytool -genkey -v -keystore khayr.jks -keyalg RSA -keysize 2048 -validity 10000 -alias khayr -storepass khayr123456 -keypass khayr123456 -dname "CN=KhayrUmmah, OU=App, O=KhayrUmmah, L=Damascus, ST=Damascus, C=SY"
-          "$BUILD_TOOLS/zipalign" -f 4 build/app/outputs/flutter-apk/app-release.apk app-aligned.apk
+          "$BUILD_TOOLS/zipalign" -p -f 4 build/app/outputs/flutter-apk/app-release.apk app-aligned.apk
           "$BUILD_TOOLS/apksigner" sign --ks khayr.jks --ks-key-alias khayr --ks-pass pass:khayr123456 --key-pass pass:khayr123456 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --out khayr-ummah-signed.apk app-aligned.apk
           "$BUILD_TOOLS/apksigner" verify khayr-ummah-signed.apk
 
@@ -74,46 +74,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v1.2.1-build.${{ github.run_number }}"
-          gh release create "$TAG" khayr-ummah-signed.apk \
-            --title "خير أمة v1.2.1 (بناء #${{ github.run_number }})" \
-            --notes "إصدار 1.2.1+4 — ملف APK موقّع وجاهز للتثبيت المباشر"
-
-  build-ios:
-    name: Build iOS App (Unsigned IPA)
-    runs-on: macos-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: 'stable'
-          cache: true
-
-      - name: Generate native project files
-        run: |
-          flutter create . --org com.khayrummah --project-name khayr_ummah_app --platforms=android,ios
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName خير أمة" ios/Runner/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string يحتاج التطبيق إلى الميكروفون لتحويل التسميع الصوتي إلى نص" ios/Runner/Info.plist || /usr/libexec/PlistBuddy -c "Set :NSMicrophoneUsageDescription يحتاج التطبيق إلى الميكروفون لتحويل التسميع الصوتي إلى نص" ios/Runner/Info.plist
-          /usr/libexec/PlistBuddy -c "Add :NSSpeechRecognitionUsageDescription string يحتاج التطبيق إلى التعرف على الكلام لتحويل الملاحظات الصوتية إلى نص" ios/Runner/Info.plist || /usr/libexec/PlistBuddy -c "Set :NSSpeechRecognitionUsageDescription string يحتاج التطبيق إلى التعرف على الكلام لتحويل الملاحظات الصوتية إلى نص" ios/Runner/Info.plist
-
-      - name: Install dependencies & generate app icons
-        run: |
-          flutter pub get
-          dart run flutter_launcher_icons
-
-      - name: Build iOS Release (No Codesign)
-        run: flutter build ios --release --no-codesign
-
-      - name: Package Unsigned IPA
-        run: |
-          mkdir -p Payload
-          cp -r build/ios/iphoneos/Runner.app Payload/
-          zip -r khayr-ummah-ios-unsigned.ipa Payload
-
-      - name: Upload iOS IPA
-        uses: actions/upload-artifact@v4
-        with:
-          name: khayr-ummah-ios-ipa
-          path: khayr-ummah-ios-unsigned.ipa
+          gh release
