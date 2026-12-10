@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-android:
     name: Build Signed Android APK
@@ -65,6 +68,15 @@ jobs:
         with:
           name: khayr-ummah-android-apk
           path: khayr-ummah-signed.apk
+
+      - name: Publish APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.2.1-build.${{ github.run_number }}"
+          gh release create "$TAG" khayr-ummah-signed.apk \
+            --title "خير أمة v1.2.1 (بناء #${{ github.run_number }})" \
+            --notes "إصدار 1.2.1+4 — ملف APK موقّع وجاهز للتثبيت المباشر"
 
   build-ios:
     name: Build iOS App (Unsigned IPA)
