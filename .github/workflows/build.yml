@@ -31,6 +31,20 @@ jobs:
           sed -i 's/android:label="[^"]*"/android:label="خير أمة"/' android/app/src/main/AndroidManifest.xml
           grep -q "android.permission.INTERNET" android/app/src/main/AndroidManifest.xml || \
             sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          grep -q "android.permission.RECORD_AUDIO" android/app/src/main/AndroidManifest.xml || \
+            sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          python3 -c '
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          intents = """<intent><action android:name="android.speech.RecognitionService" /></intent>
+                  <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
+                  <intent><action android:name="android.intent.action.DIAL" /></intent>"""
+          if "<queries>" in s:
+              s = s.replace("<queries>", "<queries>\n        " + intents, 1)
+          else:
+              s = s.replace("</manifest>", "    <queries>\n        " + intents + "\n    </queries>\n</manifest>", 1)
+          open(p, "w").write(s)
+          '
 
       - name: Install dependencies & generate app icons
         run: |
@@ -69,6 +83,8 @@ jobs:
         run: |
           flutter create . --org com.khayrummah --project-name khayr_ummah_app --platforms=android,ios
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName خير أمة" ios/Runner/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string يحتاج التطبيق إلى الميكروفون لتحويل التسميع الصوتي إلى نص" ios/Runner/Info.plist || /usr/libexec/PlistBuddy -c "Set :NSMicrophoneUsageDescription يحتاج التطبيق إلى الميكروفون لتحويل التسميع الصوتي إلى نص" ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSSpeechRecognitionUsageDescription string يحتاج التطبيق إلى التعرف على الكلام لتحويل الملاحظات الصوتية إلى نص" ios/Runner/Info.plist || /usr/libexec/PlistBuddy -c "Set :NSSpeechRecognitionUsageDescription string يحتاج التطبيق إلى التعرف على الكلام لتحويل الملاحظات الصوتية إلى نص" ios/Runner/Info.plist
 
       - name: Install dependencies & generate app icons
         run: |
