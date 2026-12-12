@@ -36,7 +36,12 @@ jobs:
             sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
           grep -q "android.permission.RECORD_AUDIO" android/app/src/main/AndroidManifest.xml || \
             sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          grep -q "android.permission.POST_NOTIFICATIONS" android/app/src/main/AndroidManifest.xml || \
+            sed -i 's/<application/<uses-permission android:name="android.permission.POST_NOTIFICATIONS"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          grep -q "android.permission.SCHEDULE_EXACT_ALARM" android/app/src/main/AndroidManifest.xml || \
+            sed -i 's/<application/<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
           python3 -c '
+          import os
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
           intents = """<intent><action android:name="android.speech.RecognitionService" /></intent>
@@ -47,6 +52,29 @@ jobs:
           else:
               s = s.replace("</manifest>", "    <queries>\n        " + intents + "\n    </queries>\n</manifest>", 1)
           open(p, "w").write(s)
+
+          kts = "android/app/build.gradle.kts"
+          gr = "android/app/build.gradle"
+          if os.path.exists(kts):
+              g = open(kts).read()
+              if "isCoreLibraryDesugaringEnabled" not in g:
+                  g = g.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", 1)
+              if "desugar_jdk_libs" not in g:
+                  if "dependencies {" in g:
+                      g = g.replace("dependencies {", "dependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.0.4\")", 1)
+                  else:
+                      g += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.0.4\")\n}\n"
+              open(kts, "w").write(g)
+          elif os.path.exists(gr):
+              g = open(gr).read()
+              if "coreLibraryDesugaringEnabled" not in g:
+                  g = g.replace("compileOptions {", "compileOptions {\n        coreLibraryDesugaringEnabled true", 1)
+              if "desugar_jdk_libs" not in g:
+                  if "dependencies {" in g:
+                      g = g.replace("dependencies {", "dependencies {\n    coreLibraryDesugaring '\''com.android.tools:desugar_jdk_libs:2.0.4'\''", 1)
+                  else:
+                      g += "\ndependencies {\n    coreLibraryDesugaring '\''com.android.tools:desugar_jdk_libs:2.0.4'\''\n}\n"
+              open(gr, "w").write(g)
           '
 
       - name: Install dependencies & generate app icons
@@ -74,4 +102,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v1.2.1-build.${{ github.run_number }}"
-          gh release
+          gh release create "$TAG" khayr-ummah-signed.apk --title "خير أمة $TAG" --notes "تحديث تطبيق جمعية خير أمة"
