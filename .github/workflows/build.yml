@@ -1,0 +1,128 @@
+name: Build Khayr Ummah Native Apps (Android & iOS)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build Signed Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Generate native project files
+        run: |
+          flutter create . --org com.khayrummah --project-name khayr_ummah_app --platforms=android,ios
+          sed -i 's/android:label="[^"]*"/android:label="خير أمة"/' android/app/src/main/AndroidManifest.xml
+          grep -q "android.permission.INTERNET" android/app/src/main/AndroidManifest.xml || \
+            sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          grep -q "android.permission.RECORD_AUDIO" android/app/src/main/AndroidManifest.xml || \
+            sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          grep -q "android.permission.POST_NOTIFICATIONS" android/app/src/main/AndroidManifest.xml || \
+            sed -i 's/<application/<uses-permission android:name="android.permission.POST_NOTIFICATIONS"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          grep -q "android.permission.SCHEDULE_EXACT_ALARM" android/app/src/main/AndroidManifest.xml || \
+            sed -i 's/<application/<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          python3 -c '
+          import os
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          intents = """<intent><action android:name="android.speech.RecognitionService" /></intent>
+                  <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
+                  <intent><action android:name="android.intent.action.DIAL" /></intent>"""
+          if "<queries>" in s:
+              s = s.replace("<queries>", "<queries>\n        " + intents, 1)
+          else:
+              s = s.replace("</manifest>", "    <queries>\n        " + intents + "\n    </queries>\n</manifest>", 1)
+          open(p, "w").write(s)
+
+          kts = "android/app/build.gradle.kts"
+          gr = "android/app/build.gradle"
+          if os.path.exists(kts):
+              g = open(kts).read()
+              if "isCoreLibraryDesugaringEnabled" not in g:
+                  g = g.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", 1)
+              if "desugar_jdk_libs" not in g:
+                  if "dependencies {" in g:
+                      g = g.replace("dependencies {", "dependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.0.4\")", 1)
+                  else:
+                      g += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.0.4\")\n}\n"
+              open(kts, "w").write(g)
+          elif os.path.exists(gr):
+              g = open(gr).read()
+              if "coreLibraryDesugaringEnabled" not in g:
+                  g = g.replace("compileOptions {", "compileOptions {\n        coreLibraryDesugaringEnabled true", 1)
+              if "desugar_jdk_libs" not in g:
+                  if "dependencies {" in g:
+                      g = g.replace("dependencies {", "dependencies {\n    coreLibraryDesugaring '\''com.android.tools:desugar_jdk_libs:2.0.4'\''", 1)
+                  else:
+                      g += "\ndependencies {\n    coreLibraryDesugaring '\''com.android.tools:desugar_jdk_libs:2.0.4'\''\n}\n"
+              open(gr, "w").write(g)
+          '
+
+      - name: Validate AndroidManifest.xml (diagnostic)
+        run: |
+          mkdir -p diag
+          cp android/app/src/main/AndroidManifest.xml diag/AndroidManifest.source.xml
+          echo "===== SOURCE MANIFEST =====" | tee diag/report.txt
+          cat android/app/src/main/AndroidManifest.xml | tee -a diag/report.txt
+          python3 -c "import xml.dom.minidom as m; m.parse('android/app/src/main/AndroidManifest.xml'); print('MANIFEST XML OK')" 2>&1 | tee -a diag/report.txt
+
+      - name: Install dependencies & generate app icons
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons
+
+      - name: Build & Sign Android Release APK
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-arm64
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+          keytool -genkey -v -keystore khayr.jks -keyalg RSA -keysize 2048 -validity 10000 -alias khayr -storepass khayr123456 -keypass khayr123456 -dname "CN=KhayrUmmah, OU=App, O=KhayrUmmah, L=Damascus, ST=Damascus, C=SY"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk unsigned.apk
+          "$BUILD_TOOLS/zipalign" -p -f 4 unsigned.apk app-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks khayr.jks --ks-key-alias khayr --ks-pass pass:khayr123456 --key-pass pass:khayr123456 --out khayr-ummah-signed.apk app-aligned.apk
+          echo "===== APKSIGNER VERIFY =====" | tee -a diag/report.txt
+          "$BUILD_TOOLS/apksigner" verify -v --print-certs khayr-ummah-signed.apk 2>&1 | tee -a diag/report.txt
+          echo "===== AAPT BADGING =====" | tee -a diag/report.txt
+          "$BUILD_TOOLS/aapt" dump badging khayr-ummah-signed.apk 2>&1 | head -n 40 | tee -a diag/report.txt
+          echo "===== AAPT PERMISSIONS =====" | tee -a diag/report.txt
+          "$BUILD_TOOLS/aapt" dump permissions khayr-ummah-signed.apk 2>&1 | tee -a diag/report.txt
+          echo "===== APK SIZE =====" | tee -a diag/report.txt
+          ls -l khayr-ummah-signed.apk | tee -a diag/report.txt
+
+      - name: Upload diagnostics report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostics-report
+          path: diag/
+
+      - name: Upload Signed Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: khayr-ummah-android-apk
+          path: khayr-ummah-signed.apk
+
+      - name: Publish APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.2.1-build.${{ github.run_number }}"
+          gh release create "$TAG" khayr-ummah-signed.apk --title "خير أمة $TAG" --notes "تحديث تطبيق جمعية خير أمة"
