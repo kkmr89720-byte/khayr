@@ -55,12 +55,17 @@ jobs:
               snippet = "\n".join([
                   "",
                   "subprojects {",
-                  "    afterEvaluate {",
-                  '        if (plugins.hasPlugin("com.android.library")) {',
-                  '            extensions.configure<com.android.build.gradle.LibraryExtension>("android") {',
+                  "    val fixSdk: (Project) -> Unit = { p ->",
+                  '        if (p.plugins.hasPlugin("com.android.library")) {',
+                  '            p.extensions.configure<com.android.build.gradle.LibraryExtension>("android") {',
                   "                compileSdk = 36",
                   "            }",
                   "        }",
+                  "    }",
+                  "    if (project.state.executed) {",
+                  "        fixSdk(project)",
+                  "    } else {",
+                  "        project.afterEvaluate { fixSdk(this) }",
                   "    }",
                   "}",
                   "",
@@ -70,20 +75,25 @@ jobs:
               snippet = "\n".join([
                   "",
                   "subprojects {",
-                  "    afterEvaluate { project ->",
-                  '        if (project.plugins.hasPlugin("com.android.library")) {',
-                  "            project.android {",
+                  "    def fixSdk = { p ->",
+                  '        if (p.plugins.hasPlugin("com.android.library")) {',
+                  "            p.android {",
                   "                compileSdkVersion 36",
                   "            }",
                   "        }",
+                  "    }",
+                  "    if (project.state.executed) {",
+                  "        fixSdk(project)",
+                  "    } else {",
+                  "        project.afterEvaluate { fixSdk(it) }",
                   "    }",
                   "}",
                   "",
               ])
           txt = open(path, encoding="utf-8").read()
-          if "compileSdk = 36" not in txt and "compileSdkVersion 36" not in txt:
+          if "fixSdk" not in txt:
               open(path, "w", encoding="utf-8").write(txt + snippet)
-              print("Patched", path, "with compileSdk 36 for subprojects")
+              print("Patched", path, "with safe compileSdk 36 for subprojects")
           PY
 
       - name: Add Android notification permissions to manifest
