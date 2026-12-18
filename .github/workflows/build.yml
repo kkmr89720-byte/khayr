@@ -1,9 +1,14 @@
-name: Build Khayr Ummah App (Android & iOS)
+name: Build Khayr Ummah App (Android, iOS & Web)
 
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
 
 jobs:
   build-android:
@@ -144,56 +149,51 @@ jobs:
           echo "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > android/app/upload-keystore.jks
           printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' "$STORE_PASS" "$KEY_PASS" "$KEY_ALIAS" > android/key.properties
           python3 - << 'PY'
-          import os
+          import os, sys
           gp = "android/app/build.gradle.kts" if os.path.exists("android/app/build.gradle.kts") else "android/app/build.gradle"
           gs = open(gp, encoding="utf-8").read()
-          if gp.endswith(".kts") and "upload-keystore.jks" not in gs:
-              sig = (
-                  "import java.util.Properties\n"
-                  "import java.io.FileInputStream\n"
-                  "val keystoreProperties = Properties()\n"
-                  "val keystorePropertiesFile = rootProject.file(\"key.properties\")\n"
-                  "if (keystorePropertiesFile.exists()) {\n"
-                  "    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n"
-                  "}\n"
-              )
-              gs = sig + gs
-              sc = (
-                  "signingConfigs {\n"
-                  "        create(\"release\") {\n"
-                  "            keyAlias = keystoreProperties.getProperty(\"keyAlias\")\n"
-                  "            keyPassword = keystoreProperties.getProperty(\"keyPassword\")\n"
-                  "            storeFile = file(keystoreProperties.getProperty(\"storeFile\"))\n"
-                  "            storePassword = keystoreProperties.getProperty(\"storePassword\")\n"
-                  "        }\n"
-                  "    }\n"
-                  "    buildTypes {"
-              )
-              gs = gs.replace("buildTypes {", sc, 1)
-              gs = gs.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
-          elif gp.endswith(".gradle") and "upload-keystore.jks" not in gs:
-              sig = (
-                  "def keystoreProperties = new Properties()\n"
-                  "def keystorePropertiesFile = rootProject.file(\"key.properties\")\n"
-                  "if (keystorePropertiesFile.exists()) {\n"
-                  "    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n"
-                  "}\n"
-              )
-              gs = sig + gs
-              sc = (
-                  "signingConfigs {\n"
-                  "        release {\n"
-                  "            keyAlias keystoreProperties['keyAlias']\n"
-                  "            keyPassword keystoreProperties['keyPassword']\n"
-                  "            storeFile file(keystoreProperties['storeFile'])\n"
-                  "            storePassword keystoreProperties['storePassword']\n"
-                  "        }\n"
-                  "    }\n"
-                  "    buildTypes {"
-              )
-              gs = gs.replace("buildTypes {", sc, 1)
-              gs = gs.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.release")
+          if gp.endswith(".kts"):
+              if "upload-keystore.jks" not in gs and "key.properties" not in gs:
+                  imports = "import java.util.Properties\nimport java.io.FileInputStream\n\n"
+                  props = (
+                      "val keystoreProperties = Properties()\n"
+                      "val keystorePropertiesFile = rootProject.file(\"key.properties\")\n"
+                      "if (keystorePropertiesFile.exists()) {\n"
+                      "    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n"
+                      "}\n\n"
+                  )
+                  signing = (
+                      "signingConfigs {\n"
+                      "        create(\"release\") {\n"
+                      "            keyAlias = keystoreProperties.getProperty(\"keyAlias\")\n"
+                      "            keyPassword = keystoreProperties.getProperty(\"keyPassword\")\n"
+                      "            storeFile = file(keystoreProperties.getProperty(\"storeFile\"))\n"
+                      "            storePassword = keystoreProperties.getProperty(\"storePassword\")\n"
+                      "        }\n"
+                      "    }\n\n"
+                      "    buildTypes {"
+                  )
+                  # imports first; the properties go after plugins {}, right before android {}
+                  gs = imports + gs
+                  gs = gs.replace("android {", props + "android {", 1)
+                  gs = gs.replace("buildTypes {", signing, 1)
+                  gs = gs.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
+          else:
+              if "upload-keystore.jks" not in gs and "key.properties" not in gs:
+                  sig = (
+                      "def keystoreProperties = new Properties()\n"
+                      "def keystorePropertiesFile = rootProject.file(\"key.properties\")\n"
+                      "if (keystorePropertiesFile.exists()) {\n"
+                      "    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n"
+                      "}\n"
+                  )
+                  gs = sig + gs
+                  gs = gs.replace("buildTypes {", "signingConfigs {\n        release {\n            keyAlias keystoreProperties['keyAlias']\n            keyPassword keystoreProperties['keyPassword']\n            storeFile file(keystoreProperties['storeFile'])\n            storePassword keystoreProperties['storePassword']\n        }\n    }\n    buildTypes {", 1)
+                  gs = gs.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.release")
           open(gp, "w", encoding="utf-8").write(gs)
+          if "signingConfigs.getByName(\"release\")" not in gs and "signingConfigs.release" not in gs:
+              print("ERROR: release signing was not applied to " + gp)
+              sys.exit(1)
           print("Configured release signing in", gp)
           PY
 
@@ -249,3 +249,60 @@ jobs:
         with:
           name: KhayrUmmah-iOS-IPA
           path: KhayrUmmah-iOS.ipa
+
+  build-web:
+    name: Build Web (GitHub Pages)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Generate web project files
+        run: flutter create . --org org.khayrummah --project-name khayr_ummah_app --platforms=web
+
+      - name: Web icons and page metadata
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons -f flutter_launcher_icons_web.yaml
+          python3 - << 'PY'
+          import json, re
+          p = "web/index.html"
+          s = open(p, encoding='utf-8').read()
+          s = s.replace("<html>", '<html lang="ar" dir="rtl">', 1)
+          s = s.replace("<title>khayr_ummah_app</title>", "<title>خير أمة</title>")
+          s = s.replace('content="khayr_ummah_app"', 'content="خير أمة"')
+          open(p, "w", encoding='utf-8').write(s)
+          m = "web/manifest.json"
+          d = json.load(open(m, encoding='utf-8'))
+          d["name"] = "جمعية خير أمة"
+          d["short_name"] = "خير أمة"
+          d["lang"] = "ar"
+          d["dir"] = "rtl"
+          d["background_color"] = "#0D2238"
+          d["theme_color"] = "#0D2238"
+          json.dump(d, open(m, "w", encoding='utf-8'), ensure_ascii=False, indent=2)
+          PY
+
+      - name: Build web
+        run: flutter build web --release --no-tree-shake-icons --base-href "/${{ github.event.repository.name }}/"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy-web:
+    name: Publish web app
+    needs: build-web
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
