@@ -46,6 +46,46 @@ jobs:
           open(path, "w", encoding="utf-8").write(s)
           PY
 
+      - name: Force compileSdk 36 on all Android subprojects
+        run: |
+          python3 - << 'PY'
+          import os
+          if os.path.exists("android/build.gradle.kts"):
+              path = "android/build.gradle.kts"
+              snippet = "\n".join([
+                  "",
+                  "subprojects {",
+                  "    afterEvaluate {",
+                  '        if (plugins.hasPlugin("com.android.library")) {',
+                  '            extensions.configure<com.android.build.gradle.LibraryExtension>("android") {',
+                  "                compileSdk = 36",
+                  "            }",
+                  "        }",
+                  "    }",
+                  "}",
+                  "",
+              ])
+          else:
+              path = "android/build.gradle"
+              snippet = "\n".join([
+                  "",
+                  "subprojects {",
+                  "    afterEvaluate { project ->",
+                  '        if (project.plugins.hasPlugin("com.android.library")) {',
+                  "            project.android {",
+                  "                compileSdkVersion 36",
+                  "            }",
+                  "        }",
+                  "    }",
+                  "}",
+                  "",
+              ])
+          txt = open(path, encoding="utf-8").read()
+          if "compileSdk = 36" not in txt and "compileSdkVersion 36" not in txt:
+              open(path, "w", encoding="utf-8").write(txt + snippet)
+              print("Patched", path, "with compileSdk 36 for subprojects")
+          PY
+
       - name: Add Android notification permissions to manifest
         run: |
           python3 - << 'PY'
