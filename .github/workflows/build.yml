@@ -23,7 +23,7 @@ jobs:
           cache: true
 
       - name: Generate native Android project files
-        run: flutter create . --org org.khayrummah --project-name khayr_ummah_app --platforms=android
+        run: flutter create . --org org.khayrummah --project-name khayr_ummah_app --platforms=android,ios
 
       - name: Enable core library desugaring for notifications
         run: |
@@ -168,7 +168,7 @@ jobs:
           cache: true
 
       - name: Generate native iOS project files
-        run: flutter create . --org org.khayrummah --project-name khayr_ummah_app --platforms=ios
+        run: flutter create . --org org.khayrummah --project-name khayr_ummah_app --platforms=android,ios
 
       - name: Update iOS display name
         run: |
