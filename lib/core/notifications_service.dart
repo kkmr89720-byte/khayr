@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
@@ -13,7 +14,7 @@ class NotificationsService {
   static bool _initialized = false;
 
   static Future<void> init() async {
-    if (_initialized) return;
+    if (kIsWeb || _initialized) return; // no OS reminders in the browser
     tz.initializeTimeZones();
     try {
       tz.setLocalLocation(tz.getLocation('Asia/Damascus'));
@@ -38,6 +39,7 @@ class NotificationsService {
   }
 
   static Future<bool> requestPermission() async {
+    if (kIsWeb) return false;
     await init();
     bool granted = true;
     final android = _plugin
@@ -60,6 +62,7 @@ class NotificationsService {
   }
 
   static Future<void> showInstantNotification(String title, String body) async {
+    if (kIsWeb) return;
     await init();
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -87,6 +90,7 @@ class NotificationsService {
     List<CircleModel> circles,
     Set<String> allowedCircleIds,
   ) async {
+    if (kIsWeb) return;
     await init();
     await _plugin.cancelAll();
     if (allowedCircleIds.isEmpty) return;

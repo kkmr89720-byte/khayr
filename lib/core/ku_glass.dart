@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 /// Khayr Ummah Glassmorphic Design System (v7)
@@ -36,7 +37,8 @@ class KuPalette {
   static const Curve easeSnappy = Cubic(0.22, 1.0, 0.36, 1.0);
 
   static Color textMain(bool isDark) => isDark ? textDark : textLight;
-  static Color textMuted(bool isDark) => isDark ? textMutedDark : textMutedLight;
+  static Color textMuted(bool isDark) =>
+      isDark ? textMutedDark : textMutedLight;
 
   static Color glassSurface(bool isDark) => isDark
       ? const Color(0xFF101C28).withValues(alpha: 0.76)
@@ -221,11 +223,7 @@ class KuBackdrop extends StatefulWidget {
   final Widget child;
   final bool isFemale;
 
-  const KuBackdrop({
-    super.key,
-    required this.child,
-    this.isFemale = false,
-  });
+  const KuBackdrop({super.key, required this.child, this.isFemale = false});
 
   @override
   State<KuBackdrop> createState() => _KuBackdropState();
@@ -298,10 +296,11 @@ class _KuBackdropState extends State<KuBackdrop>
                     scale: 1.0 + (t * 0.08),
                     child: _GlowBlob(
                       size: 290,
-                      color: (widget.isFemale
-                              ? KuPalette.btnRoseA
-                              : KuPalette.blobBlue)
-                          .withValues(alpha: blobOpacity),
+                      color:
+                          (widget.isFemale
+                                  ? KuPalette.btnRoseA
+                                  : KuPalette.blobBlue)
+                              .withValues(alpha: blobOpacity),
                     ),
                   ),
                 ),
@@ -321,10 +320,11 @@ class _KuBackdropState extends State<KuBackdrop>
                   right: 40 + (math.sin(t * math.pi) * 18),
                   child: _GlowBlob(
                     size: 220,
-                    color: (widget.isFemale
-                            ? KuPalette.btnRoseB
-                            : KuPalette.blobSky)
-                        .withValues(alpha: blobOpacity * 0.85),
+                    color:
+                        (widget.isFemale
+                                ? KuPalette.btnRoseB
+                                : KuPalette.blobSky)
+                            .withValues(alpha: blobOpacity * 0.85),
                   ),
                 ),
               ],
@@ -352,10 +352,7 @@ class _GlowBlob extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: RadialGradient(
-            colors: [
-              color,
-              color.withValues(alpha: 0.0),
-            ],
+            colors: [color, color.withValues(alpha: 0.0)],
           ),
         ),
       ),
@@ -420,11 +417,7 @@ class KuGlassCard extends StatelessWidget {
     if (onTap != null) {
       inner = Material(
         color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: br,
-          child: inner,
-        ),
+        child: InkWell(onTap: onTap, borderRadius: br, child: inner),
       );
     }
 
@@ -478,7 +471,9 @@ class _KuGlassGradientTileState extends State<KuGlassGradientTile> {
           ),
           boxShadow: [
             BoxShadow(
-              color: widget.shadowColor.withValues(alpha: _pressed ? 0.28 : 0.42),
+              color: widget.shadowColor.withValues(
+                alpha: _pressed ? 0.28 : 0.42,
+              ),
               blurRadius: _pressed ? 14 : 22,
               offset: Offset(0, _pressed ? 5 : 10),
               spreadRadius: -8,
@@ -491,10 +486,7 @@ class _KuGlassGradientTileState extends State<KuGlassGradientTile> {
             onTap: widget.onTap,
             onHighlightChanged: (v) => setState(() => _pressed = v),
             borderRadius: br,
-            child: Padding(
-              padding: widget.padding,
-              child: widget.child,
-            ),
+            child: Padding(padding: widget.padding, child: widget.child),
           ),
         ),
       ),
@@ -609,7 +601,8 @@ class KuStatusPill extends StatelessWidget {
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w800,
-          color: accent ??
+          color:
+              accent ??
               (isDark ? const Color(0xFF9EE0FF) : const Color(0xFF365A75)),
         ),
       ),
@@ -728,7 +721,8 @@ class _KuPinDialogState extends State<KuPinDialog>
           AnimatedBuilder(
             animation: _shakeCtrl,
             builder: (_, child) {
-              final dx = math.sin(_shakeCtrl.value * math.pi * 4) *
+              final dx =
+                  math.sin(_shakeCtrl.value * math.pi * 4) *
                   (1 - _shakeCtrl.value) *
                   10;
               return Transform.translate(offset: Offset(dx, 0), child: child);
@@ -781,8 +775,9 @@ class _KuPinDialogState extends State<KuPinDialog>
                                 return AnimatedContainer(
                                   duration: const Duration(milliseconds: 220),
                                   curve: KuPalette.easeSnappy,
-                                  margin:
-                                      const EdgeInsets.symmetric(horizontal: 5),
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 5,
+                                  ),
                                   width: 52,
                                   height: 58,
                                   transform: Matrix4.identity()
@@ -794,31 +789,31 @@ class _KuPinDialogState extends State<KuPinDialog>
                                   decoration: BoxDecoration(
                                     color: hasErr
                                         ? const Color(0xFFF43F5E)
-                                            .withValues(alpha: 0.14)
+                                              .withValues(alpha: 0.14)
                                         : filled
-                                            ? widget.accent
-                                                .withValues(alpha: 0.16)
-                                            : isDark
-                                                ? const Color(0xFF101F2C)
-                                                    .withValues(alpha: 0.72)
-                                                : Colors.white
-                                                    .withValues(alpha: 0.70),
+                                        ? widget.accent.withValues(alpha: 0.16)
+                                        : isDark
+                                        ? const Color(0xFF101F2C)
+                                              .withValues(alpha: 0.72)
+                                        : Colors.white.withValues(alpha: 0.70),
                                     borderRadius: BorderRadius.circular(18),
                                     border: Border.all(
                                       width: 1.5,
                                       color: hasErr
                                           ? const Color(0xFFF43F5E)
                                           : (filled || active)
-                                              ? widget.accent
-                                              : widget.accent
-                                                  .withValues(alpha: 0.32),
+                                          ? widget.accent
+                                          : widget.accent.withValues(
+                                              alpha: 0.32,
+                                            ),
                                     ),
                                   ),
                                   child: Center(
                                     child: AnimatedScale(
                                       scale: filled ? 1.0 : 0.0,
-                                      duration:
-                                          const Duration(milliseconds: 200),
+                                      duration: const Duration(
+                                        milliseconds: 200,
+                                      ),
                                       curve: KuPalette.easeSnappy,
                                       child: Container(
                                         width: 13,
