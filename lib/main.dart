@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -75,7 +76,9 @@ class KhayrUmmahApp extends StatelessWidget {
               fillColor: Colors.white.withValues(alpha: 0.72),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.9)),
+                borderSide: BorderSide(
+                  color: Colors.white.withValues(alpha: 0.9),
+                ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -155,6 +158,15 @@ class KhayrUmmahApp extends StatelessWidget {
               ),
             ),
           ),
+          // On a wide browser window keep the phone-sized layout.
+          builder: (context, child) => kIsWeb
+              ? Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: child,
+                  ),
+                )
+              : child!,
           home: HomeScreen(appState: appState),
         );
       },
