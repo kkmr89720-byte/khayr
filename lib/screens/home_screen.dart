@@ -34,9 +34,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: Row(
-          children: [
-            KuStatusPill(text: ann.type, accent: KuPalette.btnGoldB),
-          ],
+          children: [KuStatusPill(text: ann.type, accent: KuPalette.btnGoldB)],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -576,8 +574,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                 borderRadius: BorderRadius.circular(999),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: KuPalette.btnStudentB
-                                        .withValues(alpha: 0.32),
+                                    color: KuPalette.btnStudentB.withValues(
+                                      alpha: 0.32,
+                                    ),
                                     blurRadius: 12,
                                     offset: const Offset(0, 4),
                                   ),
@@ -601,8 +600,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: Center(
                               child: Text(
                                 'لم يتم تعيين نجوم الشهر بعد من قِبل الإدارة.',
-                                style:
-                                    TextStyle(fontSize: 13, color: textMuted),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: textMuted,
+                                ),
                               ),
                             ),
                           )
@@ -721,10 +722,7 @@ class _PinnedStudentCard extends StatelessWidget {
               ],
             ),
           ),
-          KuStatusPill(
-            text: '${student.attendancePercent}%',
-            accent: accent,
-          ),
+          KuStatusPill(text: '${student.attendancePercent}%', accent: accent),
         ],
       ),
     );

@@ -196,121 +196,121 @@ class _TeacherScreenState extends State<TeacherScreen> {
     return KuBackdrop(
       isFemale: isFemale,
       child: Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        backgroundColor: accent.withValues(alpha: 0.90),
-        foregroundColor: Colors.white,
-        title: Text(c?.name ?? 'بوابة المعلم'),
-        actions: [
-          IconButton(
-            onPressed: _logout,
-            icon: const Icon(Icons.logout),
-            tooltip: 'خروج من الحلقة',
-          ),
-          IconButton(
-            onPressed: _pinAnotherCircle,
-            icon: const Icon(Icons.add_circle_outline),
-            tooltip: 'تثبيت حلقة أخرى',
-          ),
-          IconButton(
-            onPressed: _saving ? null : _save,
-            icon: _saving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Icon(Icons.cloud_upload_outlined),
-            tooltip: 'حفظ ومزامنة',
-          ),
-        ],
-      ),
-      floatingActionButton: c == null || _loading
-          ? null
-          : FloatingActionButton.extended(
-              backgroundColor: accent,
-              foregroundColor: Colors.white,
-              onPressed: _addStudent,
-              icon: const Icon(Icons.person_add),
-              label: const Text('طالب جديد'),
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: accent.withValues(alpha: 0.90),
+          foregroundColor: Colors.white,
+          title: Text(c?.name ?? 'بوابة المعلم'),
+          actions: [
+            IconButton(
+              onPressed: _logout,
+              icon: const Icon(Icons.logout),
+              tooltip: 'خروج من الحلقة',
             ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : c == null
-          ? const Center(child: Text('تعذر تحميل الحلقة، تحقق من الإنترنت'))
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (widget.appState.pinnedTeacherCircleIds.length > 1)
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Row(
-                      children: widget.appState.pinnedTeacherCircleIds.map((
-                        id,
-                      ) {
-                        final cm = widget.appState.findCircle(id);
-                        return Padding(
-                          padding: const EdgeInsets.only(left: 8),
-                          child: ChoiceChip(
-                            selected: id == _activeCid,
-                            label: Text(cm?.name ?? id),
-                            onSelected: (_) => _load(id),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                Text(
-                  'عدد الطلاب: ${c.students.length}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                if (c.students.isEmpty)
-                  const Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(
-                        child: Text('لا يوجد طلاب في هذه الحلقة بعد'),
+            IconButton(
+              onPressed: _pinAnotherCircle,
+              icon: const Icon(Icons.add_circle_outline),
+              tooltip: 'تثبيت حلقة أخرى',
+            ),
+            IconButton(
+              onPressed: _saving ? null : _save,
+              icon: _saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.cloud_upload_outlined),
+              tooltip: 'حفظ ومزامنة',
+            ),
+          ],
+        ),
+        floatingActionButton: c == null || _loading
+            ? null
+            : FloatingActionButton.extended(
+                backgroundColor: accent,
+                foregroundColor: Colors.white,
+                onPressed: _addStudent,
+                icon: const Icon(Icons.person_add),
+                label: const Text('طالب جديد'),
+              ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : c == null
+            ? const Center(child: Text('تعذر تحميل الحلقة، تحقق من الإنترنت'))
+            : ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  if (widget.appState.pinnedTeacherCircleIds.length > 1)
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Row(
+                        children: widget.appState.pinnedTeacherCircleIds.map((
+                          id,
+                        ) {
+                          final cm = widget.appState.findCircle(id);
+                          return Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: ChoiceChip(
+                              selected: id == _activeCid,
+                              label: Text(cm?.name ?? id),
+                              onSelected: (_) => _load(id),
+                            ),
+                          );
+                        }).toList(),
                       ),
                     ),
-                  )
-                else
-                  for (final st in c.students)
-                    Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: accent.withValues(alpha: 0.14),
-                          child: Text(
-                            '${st.attendancePercent}%',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                              color: accent,
+                  Text(
+                    'عدد الطلاب: ${c.students.length}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  if (c.students.isEmpty)
+                    const Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(
+                          child: Text('لا يوجد طلاب في هذه الحلقة بعد'),
+                        ),
+                      ),
+                    )
+                  else
+                    for (final st in c.students)
+                      Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: accent.withValues(alpha: 0.14),
+                            child: Text(
+                              '${st.attendancePercent}%',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                color: accent,
+                              ),
                             ),
                           ),
+                          title: Text(
+                            st.name,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          subtitle: Text(
+                            'الأجزاء: ${st.juzCount} · التسميع: ${st.recitations.length}',
+                          ),
+                          trailing: const Icon(Icons.chevron_left),
+                          onTap: () => _openStudentEditor(st),
                         ),
-                        title: Text(
-                          st.name,
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        subtitle: Text(
-                          'الأجزاء: ${st.juzCount} · التسميع: ${st.recitations.length}',
-                        ),
-                        trailing: const Icon(Icons.chevron_left),
-                        onTap: () => _openStudentEditor(st),
                       ),
-                    ),
-                const SizedBox(height: 70),
-              ],
-            ),
+                  const SizedBox(height: 70),
+                ],
+              ),
       ),
     );
   }
@@ -501,167 +501,167 @@ class _TeacherStudentEditorState extends State<_TeacherStudentEditor> {
     return KuBackdrop(
       isFemale: widget.circle.isFemale,
       child: Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        backgroundColor: accent.withValues(alpha: 0.90),
-        foregroundColor: Colors.white,
-        title: Text(st.name),
-        actions: [
-          IconButton(icon: const Icon(Icons.save), onPressed: widget.onSave),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: accent),
-                  onPressed: _addRecitation,
-                  icon: const Icon(Icons.menu_book),
-                  label: const Text('إضافة تسميع'),
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: accent.withValues(alpha: 0.90),
+          foregroundColor: Colors.white,
+          title: Text(st.name),
+          actions: [
+            IconButton(icon: const Icon(Icons.save), onPressed: widget.onSave),
+          ],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: accent),
+                    onPressed: _addRecitation,
+                    icon: const Icon(Icons.menu_book),
+                    label: const Text('إضافة تسميع'),
+                  ),
                 ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: _addBadge,
+                  icon: const Icon(Icons.workspace_premium),
+                  label: const Text('وسام'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'الأجزاء المحفوظة',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+                Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.remove_circle_outline),
+                      onPressed: () {
+                        if (st.juzCount > 0) {
+                          setState(() => st.juzCount--);
+                          widget.onAutoSave();
+                        }
+                      },
+                    ),
+                    Text(
+                      '${st.juzCount}',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.add_circle_outline),
+                      onPressed: () {
+                        if (st.juzCount < 30) {
+                          setState(() => st.juzCount++);
+                          widget.onAutoSave();
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'سجل الحضور (اضغط للتبديل: فارغ ← حاضر ← بإذن ← غائب)',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 6,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
               ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed: _addBadge,
-                icon: const Icon(Icons.workspace_premium),
-                label: const Text('وسام'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'الأجزاء المحفوظة',
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
-              Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.remove_circle_outline),
+              itemCount: st.attGrid.length,
+              itemBuilder: (_, i) {
+                final code = st.attGrid[i];
+                Color bg;
+                Color fg = Colors.white;
+                if (code == 'p') {
+                  bg = AppConfig.attPresent;
+                } else if (code == 'e') {
+                  bg = AppConfig.attExcused;
+                } else if (code == 'a') {
+                  bg = AppConfig.attAbsent;
+                } else {
+                  bg = AppConfig.attUnmarkedLight;
+                  fg = AppConfig.deepNavy;
+                }
+                return InkWell(
+                  onTap: () => _cycleAtt(i),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '${i + 1}',
+                      style: TextStyle(
+                        color: fg,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 14),
+            const Text(
+              'التسميعات المسجلة',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            for (int i = 0; i < st.recitations.length; i++)
+              Card(
+                margin: const EdgeInsets.only(bottom: 6),
+                child: ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: st.recitations[i].isJuz
+                        ? AppConfig.gold
+                        : accent,
+                    radius: 16,
+                    child: Text(
+                      '${st.recitations[i].dayNum}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  title: Text(
+                    st.recitations[i].surah,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(
+                    '${st.recitations[i].type} · ${st.recitations[i].grade}',
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.red),
                     onPressed: () {
-                      if (st.juzCount > 0) {
-                        setState(() => st.juzCount--);
-                        widget.onAutoSave();
-                      }
+                      setState(() => st.recitations.removeAt(i));
+                      widget.onSave();
                     },
                   ),
-                  Text(
-                    '${st.juzCount}',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.add_circle_outline),
-                    onPressed: () {
-                      if (st.juzCount < 30) {
-                        setState(() => st.juzCount++);
-                        widget.onAutoSave();
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            'سجل الحضور (اضغط للتبديل: فارغ ← حاضر ← بإذن ← غائب)',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
-          ),
-          const SizedBox(height: 8),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 6,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-            ),
-            itemCount: st.attGrid.length,
-            itemBuilder: (_, i) {
-              final code = st.attGrid[i];
-              Color bg;
-              Color fg = Colors.white;
-              if (code == 'p') {
-                bg = AppConfig.attPresent;
-              } else if (code == 'e') {
-                bg = AppConfig.attExcused;
-              } else if (code == 'a') {
-                bg = AppConfig.attAbsent;
-              } else {
-                bg = AppConfig.attUnmarkedLight;
-                fg = AppConfig.deepNavy;
-              }
-              return InkWell(
-                onTap: () => _cycleAtt(i),
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: bg,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    '${i + 1}',
-                    style: TextStyle(
-                      color: fg,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 14),
-          const Text(
-            'التسميعات المسجلة',
-            style: TextStyle(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 8),
-          for (int i = 0; i < st.recitations.length; i++)
-            Card(
-              margin: const EdgeInsets.only(bottom: 6),
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: st.recitations[i].isJuz
-                      ? AppConfig.gold
-                      : accent,
-                  radius: 16,
-                  child: Text(
-                    '${st.recitations[i].dayNum}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                title: Text(
-                  st.recitations[i].surah,
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-                subtitle: Text(
-                  '${st.recitations[i].type} · ${st.recitations[i].grade}',
-                ),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Colors.red),
-                  onPressed: () {
-                    setState(() => st.recitations.removeAt(i));
-                    widget.onSave();
-                  },
                 ),
               ),
-            ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }

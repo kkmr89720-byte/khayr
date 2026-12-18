@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -128,57 +127,57 @@ class _AdminScreenState extends State<AdminScreen>
     final s = widget.appState;
     return KuBackdrop(
       child: Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        title: const Text('الإدارة العامة'),
-        actions: [
-          IconButton(
-            onPressed: () {
-              s.logoutAdmin();
-              Navigator.pop(context);
-            },
-            icon: const Icon(Icons.logout),
-            tooltip: 'خروج',
-          ),
-          IconButton(
-            onPressed: s.toggleRamadan,
-            icon: Icon(
-              s.ramadanMode ? Icons.nights_stay : Icons.nights_stay_outlined,
-              color: s.ramadanMode ? AppConfig.lightGold : Colors.white,
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          title: const Text('الإدارة العامة'),
+          actions: [
+            IconButton(
+              onPressed: () {
+                s.logoutAdmin();
+                Navigator.pop(context);
+              },
+              icon: const Icon(Icons.logout),
+              tooltip: 'خروج',
             ),
-            tooltip: 'وضع رمضان',
+            IconButton(
+              onPressed: s.toggleRamadan,
+              icon: Icon(
+                s.ramadanMode ? Icons.nights_stay : Icons.nights_stay_outlined,
+                color: s.ramadanMode ? AppConfig.lightGold : Colors.white,
+              ),
+              tooltip: 'وضع رمضان',
+            ),
+            IconButton(
+              onPressed: s.pullAllAdminState,
+              icon: const Icon(Icons.sync),
+              tooltip: 'تحديث من السيرفر',
+            ),
+          ],
+          bottom: TabBar(
+            controller: _tabs,
+            isScrollable: true,
+            labelColor: Colors.white,
+            unselectedLabelColor: Colors.white70,
+            indicatorColor: AppConfig.lightGold,
+            tabs: const [
+              Tab(text: 'الحلقات'),
+              Tab(text: 'الإشعارات'),
+              Tab(text: 'المتميزون'),
+              Tab(text: 'التخزين'),
+              Tab(text: 'التواصل'),
+            ],
           ),
-          IconButton(
-            onPressed: s.pullAllAdminState,
-            icon: const Icon(Icons.sync),
-            tooltip: 'تحديث من السيرفر',
-          ),
-        ],
-        bottom: TabBar(
+        ),
+        body: TabBarView(
           controller: _tabs,
-          isScrollable: true,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: AppConfig.lightGold,
-          tabs: const [
-            Tab(text: 'الحلقات'),
-            Tab(text: 'الإشعارات'),
-            Tab(text: 'المتميزون'),
-            Tab(text: 'التخزين'),
-            Tab(text: 'التواصل'),
+          children: [
+            _buildCirclesTab(s),
+            _buildNotifsAndSchedulesTab(s),
+            _buildDistinguishedTab(s),
+            _buildStorageTab(s),
+            _buildSocialTab(s),
           ],
         ),
-      ),
-      body: TabBarView(
-        controller: _tabs,
-        children: [
-          _buildCirclesTab(s),
-          _buildNotifsAndSchedulesTab(s),
-          _buildDistinguishedTab(s),
-          _buildStorageTab(s),
-          _buildSocialTab(s),
-        ],
-      ),
       ),
     );
   }
@@ -648,10 +647,11 @@ class _AdminScreenState extends State<AdminScreen>
       final picked = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['json'],
+        withData: true,
       );
-      final path = picked?.files.single.path;
-      if (path == null) return;
-      final obj = jsonDecode(await File(path).readAsString()) as Map;
+      final bytes = picked?.files.single.bytes;
+      if (bytes == null) return;
+      final obj = jsonDecode(utf8.decode(bytes)) as Map;
       final lbl = (obj['monthLabel'] ?? 'مستورد').toString();
       final records = <Map<String, dynamic>>[];
       for (final rec in (obj['records'] as List).whereType<Map>()) {
