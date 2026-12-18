@@ -1,128 +1,201 @@
-name: Build Khayr Ummah Native Apps (Android & iOS)
+name: Build Khayr Ummah App (Android & iOS)
 
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
   build-android:
-    name: Build Signed Android APK
+    name: Build Android APK
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
           cache: true
 
-      - name: Generate native project files
+      - name: Generate native Android project files
+        run: flutter create . --org org.khayrummah --project-name khayr_ummah_app --platforms=android
+
+      - name: Enable core library desugaring for notifications
         run: |
-          flutter create . --org com.khayrummah --project-name khayr_ummah_app --platforms=android,ios
-          sed -i 's/android:label="[^"]*"/android:label="خير أمة"/' android/app/src/main/AndroidManifest.xml
-          grep -q "android.permission.INTERNET" android/app/src/main/AndroidManifest.xml || \
-            sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
-          grep -q "android.permission.RECORD_AUDIO" android/app/src/main/AndroidManifest.xml || \
-            sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
-          grep -q "android.permission.POST_NOTIFICATIONS" android/app/src/main/AndroidManifest.xml || \
-            sed -i 's/<application/<uses-permission android:name="android.permission.POST_NOTIFICATIONS"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
-          grep -q "android.permission.SCHEDULE_EXACT_ALARM" android/app/src/main/AndroidManifest.xml || \
-            sed -i 's/<application/<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
-          python3 -c '
-          import os
+          GRADLE="android/app/build.gradle"
+          if [ -f "android/app/build.gradle.kts" ]; then GRADLE="android/app/build.gradle.kts"; fi
+          echo "Using $GRADLE"
+          python3 - << 'PY'
+          import os, re
+          path = "android/app/build.gradle.kts" if os.path.exists("android/app/build.gradle.kts") else "android/app/build.gradle"
+          s = open(path, encoding='utf-8').read()
+          if "isCoreLibraryDesugaringEnabled" not in s and "coreLibraryDesugaringEnabled" not in s:
+              if path.endswith(".kts"):
+                  s = s.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", 1)
+                  s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 21", 1)
+                  s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
+              else:
+                  s = s.replace("compileOptions {", "compileOptions {\n        coreLibraryDesugaringEnabled true", 1)
+                  s = s.replace("minSdk flutter.minSdkVersion", "minSdk 21", 1)
+                  s += '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n'
+          open(path, "w", encoding="utf-8").write(s)
+          PY
+
+      - name: Add Android notification permissions to manifest
+        run: |
+          python3 - << 'PY'
           p = "android/app/src/main/AndroidManifest.xml"
-          s = open(p).read()
-          intents = """<intent><action android:name="android.speech.RecognitionService" /></intent>
-                  <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
-                  <intent><action android:name="android.intent.action.DIAL" /></intent>"""
-          if "<queries>" in s:
-              s = s.replace("<queries>", "<queries>\n        " + intents, 1)
-          else:
-              s = s.replace("</manifest>", "    <queries>\n        " + intents + "\n    </queries>\n</manifest>", 1)
-          open(p, "w").write(s)
+          s = open(p, encoding='utf-8').read()
+          perms = (
+              '    <uses-permission android:name="android.permission.INTERNET"/>\n'
+              '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n'
+              '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n'
+          )
+          if "POST_NOTIFICATIONS" not in s:
+              s = s.replace("<application", perms + "    <application", 1)
+          pkg = "com.dexterous.flutterlocalnotifications."
+          receivers = (
+              f'    <receiver android:exported="false" android:name="{pkg}ScheduledNotificationReceiver"/>\n'
+              f'        <receiver android:exported="false" android:name="{pkg}ScheduledNotificationBootReceiver">\n'
+              '            <intent-filter>\n'
+              '                <action android:name="android.intent.action.BOOT_COMPLETED"/>\n'
+              '                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>\n'
+              '                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>\n'
+              '            </intent-filter>\n'
+              '        </receiver>\n'
+          )
+          if "ScheduledNotificationReceiver" not in s:
+              s = s.replace("</application>", receivers + "    </application>", 1)
+          s = s.replace('android:label="khayr_ummah_app"', 'android:label="خير أمة"')
+          open(p, "w", encoding="utf-8").write(s)
+          PY
 
-          kts = "android/app/build.gradle.kts"
-          gr = "android/app/build.gradle"
-          if os.path.exists(kts):
-              g = open(kts).read()
-              if "isCoreLibraryDesugaringEnabled" not in g:
-                  g = g.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", 1)
-              if "desugar_jdk_libs" not in g:
-                  if "dependencies {" in g:
-                      g = g.replace("dependencies {", "dependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.0.4\")", 1)
-                  else:
-                      g += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.0.4\")\n}\n"
-              open(kts, "w").write(g)
-          elif os.path.exists(gr):
-              g = open(gr).read()
-              if "coreLibraryDesugaringEnabled" not in g:
-                  g = g.replace("compileOptions {", "compileOptions {\n        coreLibraryDesugaringEnabled true", 1)
-              if "desugar_jdk_libs" not in g:
-                  if "dependencies {" in g:
-                      g = g.replace("dependencies {", "dependencies {\n    coreLibraryDesugaring '\''com.android.tools:desugar_jdk_libs:2.0.4'\''", 1)
-                  else:
-                      g += "\ndependencies {\n    coreLibraryDesugaring '\''com.android.tools:desugar_jdk_libs:2.0.4'\''\n}\n"
-              open(gr, "w").write(g)
-          '
-
-      - name: Validate AndroidManifest.xml (diagnostic)
-        run: |
-          mkdir -p diag
-          cp android/app/src/main/AndroidManifest.xml diag/AndroidManifest.source.xml
-          echo "===== SOURCE MANIFEST =====" | tee diag/report.txt
-          cat android/app/src/main/AndroidManifest.xml | tee -a diag/report.txt
-          python3 -c "import xml.dom.minidom as m; m.parse('android/app/src/main/AndroidManifest.xml'); print('MANIFEST XML OK')" 2>&1 | tee -a diag/report.txt
-
-      - name: Install dependencies & generate app icons
+      - name: Install dependencies & generate official app icons
         run: |
           flutter pub get
           dart run flutter_launcher_icons
 
-      - name: Build & Sign Android Release APK
-        run: |
-          flutter build apk --release --split-per-abi --target-platform android-arm64
-          BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
-          keytool -genkey -v -keystore khayr.jks -keyalg RSA -keysize 2048 -validity 10000 -alias khayr -storepass khayr123456 -keypass khayr123456 -dname "CN=KhayrUmmah, OU=App, O=KhayrUmmah, L=Damascus, ST=Damascus, C=SY"
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk unsigned.apk
-          "$BUILD_TOOLS/zipalign" -p -f 4 unsigned.apk app-aligned.apk
-          "$BUILD_TOOLS/apksigner" sign --ks khayr.jks --ks-key-alias khayr --ks-pass pass:khayr123456 --key-pass pass:khayr123456 --out khayr-ummah-signed.apk app-aligned.apk
-          echo "===== APKSIGNER VERIFY =====" | tee -a diag/report.txt
-          "$BUILD_TOOLS/apksigner" verify -v --print-certs khayr-ummah-signed.apk 2>&1 | tee -a diag/report.txt
-          echo "===== AAPT BADGING =====" | tee -a diag/report.txt
-          "$BUILD_TOOLS/aapt" dump badging khayr-ummah-signed.apk 2>&1 | head -n 40 | tee -a diag/report.txt
-          echo "===== AAPT PERMISSIONS =====" | tee -a diag/report.txt
-          "$BUILD_TOOLS/aapt" dump permissions khayr-ummah-signed.apk 2>&1 | tee -a diag/report.txt
-          echo "===== APK SIZE =====" | tee -a diag/report.txt
-          ls -l khayr-ummah-signed.apk | tee -a diag/report.txt
-
-      - name: Upload diagnostics report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: diagnostics-report
-          path: diag/
-
-      - name: Upload Signed Android APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: khayr-ummah-android-apk
-          path: khayr-ummah-signed.apk
-
-      - name: Publish APK to GitHub Releases
+      - name: Configure Android release signing
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          TAG="v1.2.1-build.${{ github.run_number }}"
-          gh release create "$TAG" khayr-ummah-signed.apk --title "خير أمة $TAG" --notes "تحديث تطبيق جمعية خير أمة"
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "ERROR: ANDROID_KEYSTORE_BASE64 secret is missing!"
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > android/app/upload-keystore.jks
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' "$STORE_PASS" "$KEY_PASS" "$KEY_ALIAS" > android/key.properties
+          python3 - << 'PY'
+          import os
+          gp = "android/app/build.gradle.kts" if os.path.exists("android/app/build.gradle.kts") else "android/app/build.gradle"
+          gs = open(gp, encoding="utf-8").read()
+          if gp.endswith(".kts") and "upload-keystore.jks" not in gs:
+              sig = (
+                  "import java.util.Properties\n"
+                  "import java.io.FileInputStream\n"
+                  "val keystoreProperties = Properties()\n"
+                  "val keystorePropertiesFile = rootProject.file(\"key.properties\")\n"
+                  "if (keystorePropertiesFile.exists()) {\n"
+                  "    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n"
+                  "}\n"
+              )
+              gs = sig + gs
+              sc = (
+                  "signingConfigs {\n"
+                  "        create(\"release\") {\n"
+                  "            keyAlias = keystoreProperties.getProperty(\"keyAlias\")\n"
+                  "            keyPassword = keystoreProperties.getProperty(\"keyPassword\")\n"
+                  "            storeFile = file(keystoreProperties.getProperty(\"storeFile\"))\n"
+                  "            storePassword = keystoreProperties.getProperty(\"storePassword\")\n"
+                  "        }\n"
+                  "    }\n"
+                  "    buildTypes {"
+              )
+              gs = gs.replace("buildTypes {", sc, 1)
+              gs = gs.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
+          elif gp.endswith(".gradle") and "upload-keystore.jks" not in gs:
+              sig = (
+                  "def keystoreProperties = new Properties()\n"
+                  "def keystorePropertiesFile = rootProject.file(\"key.properties\")\n"
+                  "if (keystorePropertiesFile.exists()) {\n"
+                  "    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n"
+                  "}\n"
+              )
+              gs = sig + gs
+              sc = (
+                  "signingConfigs {\n"
+                  "        release {\n"
+                  "            keyAlias keystoreProperties['keyAlias']\n"
+                  "            keyPassword keystoreProperties['keyPassword']\n"
+                  "            storeFile file(keystoreProperties['storeFile'])\n"
+                  "            storePassword keystoreProperties['storePassword']\n"
+                  "        }\n"
+                  "    }\n"
+                  "    buildTypes {"
+              )
+              gs = gs.replace("buildTypes {", sc, 1)
+              gs = gs.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.release")
+          open(gp, "w", encoding="utf-8").write(gs)
+          print("Configured release signing in", gp)
+          PY
+
+      - name: Build release APK
+        run: flutter build apk --release --no-tree-shake-icons
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KhayrUmmah-Android-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+  build-ios:
+    name: Build iOS IPA (Unsigned)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Generate native iOS project files
+        run: flutter create . --org org.khayrummah --project-name khayr_ummah_app --platforms=ios
+
+      - name: Update iOS display name
+        run: |
+          python3 - << 'PY'
+          p = "ios/Runner/Info.plist"
+          s = open(p, encoding='utf-8').read()
+          s = s.replace("<string>Khayr Ummah App</string>", "<string>خير أمة</string>")
+          s = s.replace("<string>khayr_ummah_app</string>", "<string>خير أمة</string>")
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+
+      - name: Install dependencies & generate official app icons
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons
+
+      - name: Build unsigned iOS app
+        run: flutter build ios --release --no-codesign --no-tree-shake-icons
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -r KhayrUmmah-iOS.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KhayrUmmah-iOS-IPA
+          path: KhayrUmmah-iOS.ipa
