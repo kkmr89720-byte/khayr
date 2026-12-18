@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
 import '../core/config.dart';
+import '../core/ku_glass.dart';
 import '../core/models.dart';
 import '../data/static_data.dart';
 
@@ -192,9 +193,13 @@ class _TeacherScreenState extends State<TeacherScreen> {
     final isFemale = c?.isFemale ?? false;
     final accent = isFemale ? AppConfig.femaleRose : AppConfig.primaryBlue;
 
-    return Scaffold(
+    return KuBackdrop(
+      isFemale: isFemale,
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: accent,
+        backgroundColor: accent.withValues(alpha: 0.90),
+        foregroundColor: Colors.white,
         title: Text(c?.name ?? 'بوابة المعلم'),
         actions: [
           IconButton(
@@ -306,6 +311,7 @@ class _TeacherScreenState extends State<TeacherScreen> {
                 const SizedBox(height: 70),
               ],
             ),
+      ),
     );
   }
 }
@@ -492,9 +498,13 @@ class _TeacherStudentEditorState extends State<_TeacherStudentEditor> {
         ? AppConfig.femaleRose
         : AppConfig.primaryBlue;
 
-    return Scaffold(
+    return KuBackdrop(
+      isFemale: widget.circle.isFemale,
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: accent,
+        backgroundColor: accent.withValues(alpha: 0.90),
+        foregroundColor: Colors.white,
         title: Text(st.name),
         actions: [
           IconButton(icon: const Icon(Icons.save), onPressed: widget.onSave),
@@ -651,6 +661,7 @@ class _TeacherStudentEditorState extends State<_TeacherStudentEditor> {
               ),
             ),
         ],
+      ),
       ),
     );
   }

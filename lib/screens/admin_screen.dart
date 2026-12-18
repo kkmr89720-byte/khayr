@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
 import '../core/config.dart';
+import '../core/ku_glass.dart';
 import '../core/models.dart';
 
 class AdminScreen extends StatefulWidget {
@@ -125,7 +126,9 @@ class _AdminScreenState extends State<AdminScreen>
   @override
   Widget build(BuildContext context) {
     final s = widget.appState;
-    return Scaffold(
+    return KuBackdrop(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('الإدارة العامة'),
         actions: [
@@ -175,6 +178,7 @@ class _AdminScreenState extends State<AdminScreen>
           _buildStorageTab(s),
           _buildSocialTab(s),
         ],
+      ),
       ),
     );
   }

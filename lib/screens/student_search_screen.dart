@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
 import '../core/config.dart';
+import '../core/ku_glass.dart';
 import '../core/models.dart';
 
 class StudentSearchScreen extends StatefulWidget {
@@ -46,8 +47,10 @@ class _StudentSearchScreenState extends State<StudentSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('البحث عن طالب')),
+    return KuBackdrop(
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(backgroundColor: Colors.transparent, title: const Text('البحث عن طالب')),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -140,6 +143,7 @@ class _StudentSearchScreenState extends State<StudentSearchScreen> {
           ],
         ),
       ),
+      ),
     );
   }
 }
@@ -205,9 +209,13 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     final isFemale = widget.circle?.isFemale ?? false;
     final accent = isFemale ? AppConfig.femaleRose : AppConfig.primaryBlue;
 
-    return Scaffold(
+    return KuBackdrop(
+      isFemale: circle?.isFemale ?? false,
+      child: Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: accent,
+        backgroundColor: accent.withValues(alpha: 0.90),
+        foregroundColor: Colors.white,
         title: Text(st.name),
         actions: [
           IconButton(
@@ -449,6 +457,7 @@ class _MiniStat extends StatelessWidget {
           ),
         ),
       ],
+      ),
     );
   }
 }
