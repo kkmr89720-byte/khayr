@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/app_state.dart';
 import 'core/config.dart';
+import 'core/ku_glass.dart';
 import 'screens/home_screen.dart';
 
 void main() async {
@@ -37,47 +38,121 @@ class KhayrUmmahApp extends StatelessWidget {
             useMaterial3: true,
             brightness: Brightness.light,
             colorScheme: ColorScheme.fromSeed(
-              seedColor: AppConfig.primaryBlue,
-              primary: AppConfig.primaryBlue,
-              secondary: AppConfig.gold,
+              seedColor: KuPalette.btnStudentB,
+              primary: KuPalette.btnStudentB,
+              secondary: KuPalette.btnGoldB,
+              onSurface: KuPalette.textLight,
             ),
-            scaffoldBackgroundColor: const Color(0xFFF1F5F9),
+            scaffoldBackgroundColor: KuPalette.bgLightB,
             cardTheme: CardThemeData(
               elevation: 0,
+              color: Colors.white.withValues(alpha: 0.62),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(22),
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.80)),
               ),
-              color: Colors.white,
+            ),
+            dialogTheme: DialogThemeData(
+              backgroundColor: const Color(0xFFF3F7FA),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(26),
+              ),
             ),
             appBarTheme: const AppBarTheme(
-              backgroundColor: AppConfig.primaryBlue,
-              foregroundColor: Colors.white,
+              backgroundColor: Color(0xE8EEF4F8),
+              foregroundColor: KuPalette.textLight,
               elevation: 0,
+              scrolledUnderElevation: 0,
               centerTitle: true,
+              titleTextStyle: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: KuPalette.textLight,
+              ),
+            ),
+            inputDecorationTheme: InputDecorationTheme(
+              filled: true,
+              fillColor: Colors.white.withValues(alpha: 0.72),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.9)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: KuPalette.btnStudentA.withValues(alpha: 0.25),
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(
+                  color: KuPalette.btnStudentB,
+                  width: 1.5,
+                ),
+              ),
             ),
           ),
           darkTheme: ThemeData(
             useMaterial3: true,
             brightness: Brightness.dark,
             colorScheme: ColorScheme.fromSeed(
-              seedColor: AppConfig.lightBlue,
+              seedColor: KuPalette.blobSky,
               brightness: Brightness.dark,
-              primary: AppConfig.lightBlue,
-              secondary: AppConfig.lightGold,
+              primary: KuPalette.blobSky,
+              secondary: KuPalette.btnGoldA,
+              onSurface: KuPalette.textDark,
             ),
-            scaffoldBackgroundColor: AppConfig.deepNavy,
+            scaffoldBackgroundColor: KuPalette.bgDarkB,
             cardTheme: CardThemeData(
               elevation: 0,
+              color: const Color(0xFF101C28).withValues(alpha: 0.78),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(22),
+                side: BorderSide(
+                  color: KuPalette.blobSky.withValues(alpha: 0.18),
+                ),
               ),
-              color: AppConfig.darkSurface,
+            ),
+            dialogTheme: DialogThemeData(
+              backgroundColor: const Color(0xFF102030),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(26),
+              ),
             ),
             appBarTheme: const AppBarTheme(
-              backgroundColor: AppConfig.darkSurface,
-              foregroundColor: Colors.white,
+              backgroundColor: Color(0xD80E1B28),
+              foregroundColor: KuPalette.textDark,
               elevation: 0,
+              scrolledUnderElevation: 0,
               centerTitle: true,
+              titleTextStyle: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: KuPalette.textDark,
+              ),
+            ),
+            inputDecorationTheme: InputDecorationTheme(
+              filled: true,
+              fillColor: const Color(0xFF142434).withValues(alpha: 0.78),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: KuPalette.blobSky.withValues(alpha: 0.22),
+                ),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: KuPalette.blobSky.withValues(alpha: 0.22),
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: const BorderSide(
+                  color: KuPalette.blobSky,
+                  width: 1.5,
+                ),
+              ),
             ),
           ),
           home: HomeScreen(appState: appState),
