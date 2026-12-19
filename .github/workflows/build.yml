@@ -4,6 +4,11 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      build_ios:
+        description: 'Also build the iOS app (uses 10x more free minutes)'
+        type: boolean
+        default: false
 
 jobs:
   build-android:
@@ -203,6 +208,7 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
 
   build-ios:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_ios }}
     name: Build iOS IPA (Unsigned)
     runs-on: macos-latest
     steps:
