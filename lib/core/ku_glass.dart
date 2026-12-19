@@ -897,3 +897,284 @@ class _KuPinDialogState extends State<KuPinDialog>
     );
   }
 }
+
+/// Full-width top bar: menu pill, optional centre widget, day/night switch, bell.
+class KuTopBar extends StatelessWidget {
+  final VoidCallback onMenu;
+  final VoidCallback onBell;
+  final VoidCallback onToggleDark;
+  final bool isDark;
+  final bool unread;
+  final Widget? center;
+
+  const KuTopBar({
+    super.key,
+    required this.onMenu,
+    required this.onBell,
+    required this.onToggleDark,
+    required this.isDark,
+    required this.unread,
+    this.center,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.of(context).padding.top;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 420),
+      curve: KuPalette.easeSnappy,
+      padding: EdgeInsets.fromLTRB(14, top + 10, 14, 16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: isDark
+              ? const [Color(0xFF2A475E), Color(0xFF1F3548)]
+              : const [Color(0xFF4A7191), Color(0xFF65879E)],
+        ),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
+        boxShadow: [
+          BoxShadow(
+            color: KuPalette.btnStudentB.withValues(alpha: 0.36),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          KuMenuPill(onTap: onMenu),
+          Expanded(child: Center(child: center ?? const SizedBox.shrink())),
+          KuDayNightToggle(isDark: isDark, onTap: onToggleDark),
+          const SizedBox(width: 10),
+          KuBell(active: unread, onTap: onBell),
+        ],
+      ),
+    );
+  }
+}
+
+/// Gold "القائمة" pill with press feedback.
+class KuMenuPill extends StatefulWidget {
+  final VoidCallback onTap;
+  const KuMenuPill({super.key, required this.onTap});
+
+  @override
+  State<KuMenuPill> createState() => _KuMenuPillState();
+}
+
+class _KuMenuPillState extends State<KuMenuPill> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedScale(
+      scale: _pressed ? 0.93 : 1.0,
+      duration: const Duration(milliseconds: 120),
+      curve: KuPalette.easeSnappy,
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTap: widget.onTap,
+        child: Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            gradient: KuPalette.goldGradient,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.45)),
+            boxShadow: [
+              BoxShadow(
+                color: KuPalette.btnGoldB.withValues(alpha: 0.4),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.menu_rounded, size: 18, color: Colors.white),
+              SizedBox(width: 6),
+              Text(
+                'القائمة',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Sliding sun / moon switch.
+class KuDayNightToggle extends StatelessWidget {
+  final bool isDark;
+  final VoidCallback onTap;
+  const KuDayNightToggle({
+    super.key,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 360),
+        curve: KuPalette.easeSnappy,
+        width: 68,
+        height: 36,
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: isDark
+              ? const Color(0xFF0D1B28).withValues(alpha: 0.55)
+              : Colors.white.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.38)),
+        ),
+        child: AnimatedAlign(
+          duration: const Duration(milliseconds: 360),
+          curve: KuPalette.easeSnappy,
+          alignment: isDark ? Alignment.centerLeft : Alignment.centerRight,
+          child: Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: isDark
+                  ? const LinearGradient(
+                      colors: [Color(0xFF9FB4C8), Color(0xFF5D7389)],
+                    )
+                  : KuPalette.goldGradient,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.22),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 320),
+              transitionBuilder: (child, anim) => RotationTransition(
+                turns: Tween<double>(begin: 0.75, end: 1.0).animate(anim),
+                child: FadeTransition(opacity: anim, child: child),
+              ),
+              child: Icon(
+                isDark ? Icons.nightlight_round : Icons.wb_sunny_rounded,
+                key: ValueKey<bool>(isDark),
+                size: 17,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Outlined bell that rings every few seconds while there is something unread.
+class KuBell extends StatefulWidget {
+  final bool active;
+  final VoidCallback onTap;
+  const KuBell({super.key, required this.active, required this.onTap});
+
+  @override
+  State<KuBell> createState() => _KuBellState();
+}
+
+class _KuBellState extends State<KuBell> with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3200),
+    );
+    if (widget.active) _c.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant KuBell old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !_c.isAnimating) {
+      _c.repeat();
+    } else if (!widget.active && _c.isAnimating) {
+      _c.stop();
+      _c.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, child) {
+        final t = _c.value;
+        final angle = t < 0.22
+            ? math.sin(t / 0.22 * math.pi * 5) * 0.32 * (1 - t / 0.22)
+            : 0.0;
+        return Transform.rotate(
+          angle: angle,
+          alignment: Alignment.topCenter,
+          child: child,
+        );
+      },
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.6),
+                  width: 1.2,
+                ),
+              ),
+              child: const Icon(
+                Icons.notifications_none_rounded,
+                size: 20,
+                color: Colors.white,
+              ),
+            ),
+            if (widget.active)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: KuPalette.btnGoldA,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
