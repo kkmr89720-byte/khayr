@@ -730,6 +730,41 @@ class AppState extends ChangeNotifier {
     return pullAllAdminState();
   }
 
+  Future<bool> adjustPointsAdmin(
+    String circleId,
+    StudentModel st,
+    int delta,
+    String reason,
+  ) async {
+    if (directorPassHash == null || !adminLoaded) return false;
+    try {
+      final res = await SupabaseApi.adminAdjustPoints(
+        hash: directorPassHash!,
+        circleId: circleId,
+        studentId: st.id,
+        delta: delta,
+        reason: reason,
+      );
+      final p = res['points'];
+      final fallback = st.points + delta;
+      st.points = p is num ? p.toInt() : (fallback < 0 ? 0 : fallback);
+      final now = DateTime.now();
+      st.pointsHistory.add({
+        'delta': delta,
+        'reason': reason.isEmpty
+            ? (delta >= 0 ? 'مكافأة نقاط' : 'خصم نقاط')
+            : reason,
+        'date':
+            '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}',
+      });
+      await _saveLocal();
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> deleteArchiveAdmin(String label) async {
     if (directorPassHash == null || !adminLoaded) return false;
     try {
