@@ -6,6 +6,28 @@ import 'package:http/http.dart' as http;
 import 'config.dart';
 
 class SupabaseApi {
+  // Reuse a single HTTP client so TLS connections stay warm on mobile networks.
+  static final http.Client _client = http.Client();
+
+  // Lightweight in-memory TTL caches + in-flight request deduplication.
+  static Map<String, dynamic>? _metaCache;
+  static DateTime? _metaCacheAt;
+  static Future<Map<String, dynamic>>? _metaInFlight;
+
+  static final Map<String, _SearchCacheEntry> _searchCache = {};
+  static final Map<String, Future<List<Map<String, dynamic>>>> _searchInFlight =
+      {};
+
+  static const Duration _metaTtl = Duration(seconds: 60);
+  static const Duration _searchTtl = Duration(seconds: 45);
+  static const int _maxSearchCacheEntries = 30;
+
+  static void invalidateCaches() {
+    _metaCache = null;
+    _metaCacheAt = null;
+    _searchCache.clear();
+  }
+
   static String sha256Hex(String input) {
     final bytes = utf8.encode(input.trim());
     return sha256.convert(bytes).toString();
@@ -13,7 +35,7 @@ class SupabaseApi {
 
   static Future<dynamic> rpc(String fnName, Map<String, dynamic> body) async {
     final uri = Uri.parse('${AppConfig.supabaseUrl}/rest/v1/rpc/$fnName');
-    final res = await http
+    final res = await _client
         .post(
           uri,
           headers: {
@@ -31,23 +53,75 @@ class SupabaseApi {
     return jsonDecode(res.body);
   }
 
-  // Public read RPCs (zero direct app_state SELECT)
-  static Future<Map<String, dynamic>> getPublicMeta() async {
-    final data = await rpc('get_public_meta', {});
-    if (data is Map) return Map<String, dynamic>.from(data);
-    return {};
+  // Public read RPCs (deduplicated + cached)
+  static Future<Map<String, dynamic>> getPublicMeta({
+    bool forceRefresh = false,
+  }) async {
+    if (!forceRefresh &&
+        _metaCache != null &&
+        _metaCacheAt != null &&
+        DateTime.now().difference(_metaCacheAt!) < _metaTtl) {
+      return _metaCache!;
+    }
+    if (!forceRefresh && _metaInFlight != null) {
+      return _metaInFlight!;
+    }
+    final future = () async {
+      final data = await rpc('get_public_meta', {});
+      final parsed = data is Map
+          ? Map<String, dynamic>.from(data)
+          : <String, dynamic>{};
+      _metaCache = parsed;
+      _metaCacheAt = DateTime.now();
+      return parsed;
+    }();
+    _metaInFlight = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_metaInFlight, future)) _metaInFlight = null;
+    }
   }
 
-  static Future<List<Map<String, dynamic>>> searchStudents(String query) async {
-    if (query.trim().length < 2) return [];
-    final data = await rpc('search_students', {'p_query': query.trim()});
-    if (data is List) {
-      return data
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
+  static Future<List<Map<String, dynamic>>> searchStudents(
+    String query, {
+    bool forceRefresh = false,
+  }) async {
+    final norm = query.trim().toLowerCase();
+    if (norm.length < 2) return [];
+
+    if (!forceRefresh) {
+      final hit = _searchCache[norm];
+      if (hit != null && DateTime.now().difference(hit.at) < _searchTtl) {
+        return hit.results;
+      }
+      final inflight = _searchInFlight[norm];
+      if (inflight != null) return inflight;
     }
-    return [];
+
+    final future = () async {
+      final data = await rpc('search_students', {'p_query': query.trim()});
+      final parsed = data is List
+          ? data
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList()
+          : <Map<String, dynamic>>[];
+      if (_searchCache.length >= _maxSearchCacheEntries) {
+        _searchCache.remove(_searchCache.keys.first);
+      }
+      _searchCache[norm] = _SearchCacheEntry(parsed, DateTime.now());
+      return parsed;
+    }();
+
+    _searchInFlight[norm] = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_searchInFlight[norm], future)) {
+        _searchInFlight.remove(norm);
+      }
+    }
   }
 
   // Teacher RPCs
@@ -80,6 +154,7 @@ class SupabaseApi {
       'p_password': password,
       'p_data': data,
     });
+    invalidateCaches();
   }
 
   // Admin RPCs
@@ -111,6 +186,7 @@ class SupabaseApi {
       'p_row_id': id,
       'p_data': data,
     });
+    invalidateCaches();
   }
 
   static Future<void> adminDeleteRow({
@@ -118,6 +194,7 @@ class SupabaseApi {
     required String id,
   }) async {
     await rpc('admin_delete_row', {'p_pass_hash': hash, 'p_row_id': id});
+    invalidateCaches();
   }
 
   static Future<void> setCirclePassword({
@@ -143,6 +220,7 @@ class SupabaseApi {
       'p_label': label,
       'p_reset': reset,
     });
+    invalidateCaches();
   }
 
   /// Adds archived months from a file. Active records are never touched.
@@ -156,6 +234,7 @@ class SupabaseApi {
       'p_label': label,
       'p_records': records,
     });
+    invalidateCaches();
     return res is Map ? Map<String, dynamic>.from(res) : {};
   }
 
@@ -169,6 +248,7 @@ class SupabaseApi {
       'p_old': oldLabel,
       'p_new': newLabel,
     });
+    invalidateCaches();
   }
 
   /// Adds or removes points for one student, on the server.
@@ -194,5 +274,12 @@ class SupabaseApi {
     required String label,
   }) async {
     await rpc('admin_delete_archive', {'p_pass_hash': hash, 'p_label': label});
+    invalidateCaches();
   }
+}
+
+class _SearchCacheEntry {
+  final List<Map<String, dynamic>> results;
+  final DateTime at;
+  _SearchCacheEntry(this.results, this.at);
 }
