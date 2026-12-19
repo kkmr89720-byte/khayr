@@ -7,7 +7,7 @@ import '../core/ku_glass.dart';
 import '../core/models.dart';
 import 'student_search_screen.dart';
 
-/// Search pill + results (or pinned children) shown inside the home screen.
+/// Expanding circular search pill + results (or pinned children) inside home screen.
 class StudentPanel extends StatefulWidget {
   final AppState appState;
   const StudentPanel({super.key, required this.appState});
@@ -18,10 +18,30 @@ class StudentPanel extends StatefulWidget {
 
 class _StudentPanelState extends State<StudentPanel> {
   final _ctrl = TextEditingController();
+  final _focus = FocusNode();
   Timer? _debounce;
   List<StudentModel> _results = [];
   bool _loading = false;
+  bool _expanded = false;
   int _seq = 0;
+
+  void _expand() {
+    setState(() => _expanded = true);
+    Future.delayed(const Duration(milliseconds: 120), () {
+      if (mounted && _expanded) _focus.requestFocus();
+    });
+  }
+
+  void _collapse() {
+    _debounce?.cancel();
+    _ctrl.clear();
+    _focus.unfocus();
+    setState(() {
+      _expanded = false;
+      _results = [];
+      _loading = false;
+    });
+  }
 
   void _onChanged(String v) {
     _debounce?.cancel();
@@ -47,11 +67,6 @@ class _StudentPanelState extends State<StudentPanel> {
     });
   }
 
-  void _clear() {
-    _ctrl.clear();
-    _onChanged('');
-  }
-
   void _open(StudentModel st) {
     Navigator.push(
       context,
@@ -71,6 +86,7 @@ class _StudentPanelState extends State<StudentPanel> {
   void dispose() {
     _debounce?.cancel();
     _ctrl.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -85,7 +101,97 @@ class _StudentPanelState extends State<StudentPanel> {
 
     return Column(
       children: [
-        _SearchPill(controller: _ctrl, onChanged: _onChanged, onClear: _clear),
+        // Expanding round search button -> pill bar (exact Web searchPill behavior)
+        Center(
+          child: LayoutBuilder(
+            builder: (context, c) => GestureDetector(
+              onTap: _expanded ? null : _expand,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 420),
+                curve: KuPalette.easeSnappy,
+                width: _expanded ? c.maxWidth : 54,
+                height: 54,
+                padding: EdgeInsets.symmetric(horizontal: _expanded ? 14 : 0),
+                decoration: BoxDecoration(
+                  gradient: KuPalette.studentGradient(),
+                  borderRadius: BorderRadius.circular(27),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.42),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: KuPalette.btnStudentB.withValues(alpha: 0.36),
+                      blurRadius: _expanded ? 18 : 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: _expanded
+                    ? Row(
+                        children: [
+                          const Icon(
+                            Icons.search_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: _ctrl,
+                              focusNode: _focus,
+                              onChanged: _onChanged,
+                              cursorColor: Colors.white,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              decoration: InputDecoration(
+                                isCollapsed: true,
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                hintText: 'ابحث باسم الطالب...',
+                                hintStyle: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.72),
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: _collapse,
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.white.withValues(alpha: 0.22),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.4),
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.close_rounded,
+                                color: Colors.white,
+                                size: 17,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : const Center(
+                        child: Icon(
+                          Icons.search_rounded,
+                          color: Colors.white,
+                          size: 25,
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ),
         const SizedBox(height: 14),
         KuGlassCard(
           radius: 28,
@@ -96,28 +202,6 @@ class _StudentPanelState extends State<StudentPanel> {
             alignment: Alignment.topCenter,
             child: Column(
               children: [
-                if (!searching && list.isEmpty)
-                  Container(
-                    width: 44,
-                    height: 44,
-                    margin: const EdgeInsets.only(bottom: 10),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: KuPalette.studentGradient(),
-                      boxShadow: [
-                        BoxShadow(
-                          color: KuPalette.btnStudentB.withValues(alpha: 0.35),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.search_rounded,
-                      color: Colors.white,
-                      size: 22,
-                    ),
-                  ),
                 Text(
                   searching ? 'نتائج البحث' : 'الأبناء المثبتون',
                   style: TextStyle(
@@ -143,7 +227,7 @@ class _StudentPanelState extends State<StudentPanel> {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Text(
-                      searching ? (_loading ? '' : 'لا توجد نتائج مطابقة') : 'ابحث باسم الطالب (حرفين أو أكثر) لعرض سجله وتثبيته',
+                      searching ? (_loading ? '' : 'لا توجد نتائج مطابقة') : 'اضغط على زر البحث بالأعلى للبحث باسم الطالب وعرض سجله وتثبيته',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 12.5, color: textMuted),
                     ),
@@ -164,91 +248,6 @@ class _StudentPanelState extends State<StudentPanel> {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _SearchPill extends StatelessWidget {
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onClear;
-
-  const _SearchPill({
-    required this.controller,
-    required this.onChanged,
-    required this.onClear,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 52,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        gradient: KuPalette.studentGradient(),
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: [
-          BoxShadow(
-            color: KuPalette.btnStudentB.withValues(alpha: 0.32),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.search_rounded, color: Colors.white, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              onChanged: onChanged,
-              cursorColor: Colors.white,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 14.5,
-                fontWeight: FontWeight.w600,
-              ),
-              decoration: InputDecoration(
-                isCollapsed: true,
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                hintText: 'ابحث باسم الطالب...',
-                hintStyle: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.7),
-                  fontSize: 14,
-                ),
-              ),
-            ),
-          ),
-          AnimatedScale(
-            scale: controller.text.isEmpty ? 0 : 1,
-            duration: const Duration(milliseconds: 220),
-            curve: KuPalette.easeSnappy,
-            child: GestureDetector(
-              onTap: onClear,
-              child: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.22),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.4),
-                  ),
-                ),
-                child: const Icon(
-                  Icons.close_rounded,
-                  color: Colors.white,
-                  size: 17,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -312,10 +311,33 @@ class _ResultCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
+                // Points pill (restored!)
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: KuPalette.btnGoldA.withValues(alpha: 0.34),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Text(
+                    '${student.points} نقطة',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
@@ -329,15 +351,15 @@ class _ResultCard extends StatelessWidget {
                     '$pct%',
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 11.5,
+                      fontSize: 11,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 Container(
-                  width: 32,
-                  height: 32,
+                  width: 30,
+                  height: 30,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: Colors.white.withValues(alpha: 0.18),

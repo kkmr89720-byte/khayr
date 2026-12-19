@@ -26,6 +26,13 @@ class _AdminScreenState extends State<AdminScreen>
   final _bodyCtrl = TextEditingController();
   final _monthCtrl = TextEditingController();
   bool _resetAfter = true;
+  final _ptSearchCtrl = TextEditingController();
+  final _ptReasonCtrl = TextEditingController();
+  final _ptAmountCtrl = TextEditingController(text: '5');
+  bool _ptBusy = false;
+  int? _srvPingMs;
+  bool _srvPinging = false;
+  String _srvStatus = 'جاهز للفحص';
 
   void _toast(String msg) {
     if (!mounted) return;
@@ -35,7 +42,7 @@ class _AdminScreenState extends State<AdminScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 5, vsync: this);
+    _tabs = TabController(length: 8, vsync: this);
   }
 
   @override
@@ -44,6 +51,9 @@ class _AdminScreenState extends State<AdminScreen>
     _titleCtrl.dispose();
     _bodyCtrl.dispose();
     _monthCtrl.dispose();
+    _ptSearchCtrl.dispose();
+    _ptReasonCtrl.dispose();
+    _ptAmountCtrl.dispose();
     super.dispose();
   }
 
@@ -161,8 +171,11 @@ class _AdminScreenState extends State<AdminScreen>
             indicatorColor: AppConfig.lightGold,
             tabs: const [
               Tab(text: 'الحلقات'),
-              Tab(text: 'الإشعارات'),
+              Tab(text: 'النقاط'),
+              Tab(text: 'الإحصائيات'),
               Tab(text: 'المتميزون'),
+              Tab(text: 'الإشعارات'),
+              Tab(text: 'السيرفر'),
               Tab(text: 'التخزين'),
               Tab(text: 'التواصل'),
             ],
@@ -172,8 +185,11 @@ class _AdminScreenState extends State<AdminScreen>
           controller: _tabs,
           children: [
             _buildCirclesTab(s),
-            _buildNotifsAndSchedulesTab(s),
+            _buildPointsTab(s),
+            _buildStatsTab(s),
             _buildDistinguishedTab(s),
+            _buildNotifsAndSchedulesTab(s),
+            _buildServerTab(s),
             _buildStorageTab(s),
             _buildSocialTab(s),
           ],
@@ -784,6 +800,513 @@ class _AdminScreenState extends State<AdminScreen>
               ),
             ),
           ),
+      ],
+    );
+  }
+
+  // TAB 2: POINTS MANAGEMENT (restored from Web aPanelPoints)
+  Future<void> _adjustPoints(
+    AppState s,
+    CircleModel circle,
+    StudentModel st,
+    int delta,
+  ) async {
+    if (_ptBusy) return;
+    final reason = _ptReasonCtrl.text.trim().isEmpty
+        ? (delta >= 0 ? 'مكافأة نقاط' : 'خصم نقاط')
+        : _ptReasonCtrl.text.trim();
+
+    setState(() => _ptBusy = true);
+    final ok = await s.adjustPointsAdmin(circle.id, st, delta, reason);
+    if (!ok) {
+      _toast('تعذر حفظ النقاط على السيرفر، تحقق من الإنترنت');
+    } else {
+      _toast(
+        delta >= 0
+            ? 'تمت إضافة $delta نقطة لـ ${st.name}'
+            : 'تم خصم ${delta.abs()} نقطة من ${st.name}',
+      );
+    }
+    if (mounted) setState(() => _ptBusy = false);
+  }
+
+  Widget _buildPointsTab(AppState s) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textMain = KuPalette.textMain(isDark);
+    final textMuted = KuPalette.textMuted(isDark);
+    final q = _ptSearchCtrl.text.trim().toLowerCase();
+    final amt = int.tryParse(_ptAmountCtrl.text.trim()) ?? 5;
+    final safeAmt = amt < 1 ? 1 : amt;
+
+    final matches = <MapEntry<CircleModel, StudentModel>>[];
+    for (final c in s.circles) {
+      for (final st in c.students) {
+        if (q.isEmpty || st.name.toLowerCase().contains(q)) {
+          matches.add(MapEntry(c, st));
+        }
+      }
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        KuGlassCard(
+          radius: 22,
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'إدارة نقاط الطلاب',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: textMain,
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _ptSearchCtrl,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: 'ابحث باسم الطالب لإضافة أو خصم نقاط...',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  filled: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: TextField(
+                      controller: _ptReasonCtrl,
+                      decoration: InputDecoration(
+                        hintText: 'السبب (حفظ، انضباط...)',
+                        filled: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _ptAmountCtrl,
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      decoration: InputDecoration(
+                        hintText: 'العدد',
+                        filled: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (_ptBusy) const LinearProgressIndicator(minHeight: 3),
+        if (matches.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 28),
+            child: Center(
+              child: Text(
+                'لا يوجد طلاب مطابقون',
+                style: TextStyle(color: textMuted, fontSize: 13),
+              ),
+            ),
+          )
+        else
+          for (final entry in matches)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: KuGlassCard(
+                radius: 18,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            entry.value.name,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                              color: textMain,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${entry.key.name} · الرصيد: ${entry.value.points} نقطة',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: textMuted,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton.filled(
+                      style: IconButton.styleFrom(
+                        backgroundColor: KuPalette.btnStudentB,
+                      ),
+                      onPressed: _ptBusy
+                          ? null
+                          : () => _adjustPoints(
+                              s,
+                              entry.key,
+                              entry.value,
+                              safeAmt,
+                            ),
+                      icon: const Icon(Icons.add_rounded, color: Colors.white),
+                      tooltip: 'إضافة +$safeAmt',
+                    ),
+                    const SizedBox(width: 6),
+                    IconButton.filled(
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppConfig.femaleRose,
+                      ),
+                      onPressed: _ptBusy
+                          ? null
+                          : () => _adjustPoints(
+                              s,
+                              entry.key,
+                              entry.value,
+                              -safeAmt,
+                            ),
+                      icon: const Icon(
+                        Icons.remove_rounded,
+                        color: Colors.white,
+                      ),
+                      tooltip: 'خصم -$safeAmt',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+
+  // TAB 3: STATISTICS (restored from Web aPanelStats)
+  Widget _buildStatsTab(AppState s) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textMain = KuPalette.textMain(isDark);
+    final textMuted = KuPalette.textMuted(isDark);
+
+    int maleStudents = 0;
+    int femaleStudents = 0;
+    int maleCircles = 0;
+    int femaleCircles = 0;
+    int totalPoints = 0;
+    double totalHifzPages = 0;
+    int attSum = 0;
+    int attCount = 0;
+
+    for (final c in s.circles) {
+      if (c.isFemale) {
+        femaleCircles++;
+        femaleStudents += c.students.length;
+      } else {
+        maleCircles++;
+        maleStudents += c.students.length;
+      }
+      for (final st in c.students) {
+        totalPoints += st.points;
+        totalHifzPages += st.hifzPagesTotal;
+        attSum += st.attendancePercent;
+        attCount++;
+      }
+    }
+    final totalStudents = maleStudents + femaleStudents;
+    final avgAtt = attCount == 0 ? 0 : (attSum / attCount).round();
+
+    Widget statTile(String label, String value, Color color) {
+      return Expanded(
+        child: KuGlassCard(
+          radius: 18,
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+          child: Column(
+            children: [
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          'إحصاء الحلقات والطلاب',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: textMain,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            statTile('طلاب ذكور', '$maleStudents', KuPalette.btnStudentB),
+            const SizedBox(width: 8),
+            statTile('طالبات إناث', '$femaleStudents', AppConfig.femaleRose),
+            const SizedBox(width: 8),
+            statTile('الإجمالي', '$totalStudents', KuPalette.btnGoldB),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            statTile('متوسط الحضور', '$avgAtt%', KuPalette.btnStudentB),
+            const SizedBox(width: 8),
+            statTile(
+              'صفحات الحفظ',
+              totalHifzPages.toStringAsFixed(1),
+              KuPalette.btnGoldB,
+            ),
+            const SizedBox(width: 8),
+            statTile('مجموع النقاط', '$totalPoints', AppConfig.primaryBlue),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            statTile('حلقات ذكور', '$maleCircles', KuPalette.btnStudentB),
+            const SizedBox(width: 8),
+            statTile('حلقات إناث', '$femaleCircles', AppConfig.femaleRose),
+            const SizedBox(width: 8),
+            statTile('كل الحلقات', '${s.circles.length}', textMain),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'تفصيل الحلقات',
+          style: TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w800,
+            color: textMain,
+          ),
+        ),
+        const SizedBox(height: 8),
+        for (final c in s.circles)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: KuGlassCard(
+              radius: 18,
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: c.isFemale
+                        ? AppConfig.femaleRose
+                        : KuPalette.btnStudentB,
+                    child: Icon(
+                      c.isFemale ? Icons.female : Icons.male,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          c.name,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 14,
+                            color: textMain,
+                          ),
+                        ),
+                        Text(
+                          '${c.students.length} طالب · ${c.schedule.isEmpty ? "بدون موعد" : c.schedule}',
+                          style: TextStyle(fontSize: 11.5, color: textMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  KuStatusPill(
+                    text:
+                        '${c.students.isEmpty ? 0 : (c.students.fold<int>(0, (a, st) => a + st.attendancePercent) / c.students.length).round()}%',
+                    accent: c.isFemale
+                        ? AppConfig.femaleRose
+                        : KuPalette.btnStudentB,
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  // TAB 6: SERVER HEALTH & SYNC (restored from Web aPanelServer)
+  Future<void> _pingServer(AppState s) async {
+    if (_srvPinging) return;
+    setState(() {
+      _srvPinging = true;
+      _srvStatus = 'جاري الفحص...';
+    });
+    final sw = Stopwatch()..start();
+    final ok = await s.pullAllAdminState();
+    sw.stop();
+    if (!mounted) return;
+    setState(() {
+      _srvPinging = false;
+      _srvPingMs = sw.elapsedMilliseconds;
+      _srvStatus = ok ? 'متصل وسليم' : 'تعذر الاتصال بالسيرفر';
+    });
+  }
+
+  Widget _buildServerTab(AppState s) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textMain = KuPalette.textMain(isDark);
+    final textMuted = KuPalette.textMuted(isDark);
+    int totalStudents = 0;
+    int totalArchives = 0;
+    for (final c in s.circles) {
+      totalStudents += c.students.length;
+      for (final st in c.students) {
+        totalArchives += st.archives.length;
+      }
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        KuGlassCard(
+          radius: 22,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'صيانة وحالة السيرفر',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: textMain,
+                    ),
+                  ),
+                  const Spacer(),
+                  KuStatusPill(
+                    text: _srvStatus,
+                    accent: _srvStatus == 'متصل وسليم'
+                        ? KuPalette.btnStudentB
+                        : KuPalette.btnGoldB,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: KuGlassCard(
+                      radius: 16,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Column(
+                        children: [
+                          Text(
+                            _srvPingMs == null ? '-- ms' : '$_srvPingMs ms',
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w900,
+                              color: KuPalette.btnStudentB,
+                            ),
+                          ),
+                          Text(
+                            'زمن الاستجابة',
+                            style: TextStyle(fontSize: 11, color: textMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: KuGlassCard(
+                      radius: 16,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Column(
+                        children: [
+                          Text(
+                            '${s.circles.length} / $totalStudents',
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w900,
+                              color: KuPalette.btnGoldB,
+                            ),
+                          ),
+                          Text(
+                            'الحلقات / الطلاب',
+                            style: TextStyle(fontSize: 11, color: textMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'إجمالي السجلات المؤرشفة: $totalArchives سجل',
+                style: TextStyle(fontSize: 12.5, color: textMuted),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _srvPinging ? null : () => _pingServer(s),
+                  icon: const Icon(Icons.network_check_rounded),
+                  label: Text(
+                    _srvPinging
+                        ? 'جاري فحص الاتصال...'
+                        : 'فحص ومزامنة السيرفر الآن',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }

@@ -622,7 +622,7 @@ class _TabTile extends StatelessWidget {
                             shape: BoxShape.circle,
                             color: Colors.white.withValues(alpha: 0.18),
                             border: Border.all(
-                                                            color: Colors.white.withValues(alpha: 0.4),
+                              color: Colors.white.withValues(alpha: 0.4),
                             ),
                           ),
                           child: const Icon(
