@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
@@ -162,76 +163,263 @@ class StudentDetailScreen extends StatefulWidget {
 }
 
 class _StudentDetailScreenState extends State<StudentDetailScreen> {
-  // 0 = المتابعة, 1 = النقاط
+  // 0 = المتابعة والحفظ, 1 = النقاط
   int _section = 0;
-  // 0 = الكل, 1 = حفظ, 2 = مراجعة, 3 = شارات
+  // 0 = الكل, 1 = حفظ, 2 = مراجعة, 3 = تلاوة
   int _filter = 0;
 
-  void _openDayModal(int index, String status) {
+  // Theme colors: Rose for female, Blue for male
+  Color _themePrimary(bool isFemale, bool isDark) => isFemale
+      ? (isDark ? const Color(0xFF7D3248) : const Color(0xFF9E4B63))
+      : (isDark ? const Color(0xFF1A3A52) : const Color(0xFF2D5670));
+
+  Color _themeCard(bool isFemale, bool isDark) => isFemale
+      ? (isDark ? const Color(0xFF743045) : const Color(0xFF994A61))
+      : (isDark ? const Color(0xFF21425B) : const Color(0xFF3E6A85));
+
+  Color _themePillActive(bool isFemale) =>
+      isFemale ? const Color(0xFF8C3B52) : const Color(0xFF16528A);
+
+  // Day Achievement frosted popup (Matches 143477.jpg)
+  void _openDayAchievementModal(int dayNum, {String initialType = 'حفظ'}) {
     final st = widget.student;
-    final statusLabel = status == 'p'
-        ? 'حاضر'
-        : status == 'e'
-        ? 'معذور'
-        : status == 'a'
-        ? 'غائب'
-        : 'غير مسجّل';
-    final statusColor = status == 'p'
-        ? AppConfig.attPresent
-        : status == 'e'
-        ? AppConfig.attExcused
-        : status == 'a'
-        ? AppConfig.attAbsent
-        : KuPalette.btnStudentB;
+    final isFemale = widget.circle?.isFemale ?? false;
+    final activePill = _themePillActive(isFemale);
+    final dayRecs = st.recitations.where((r) => r.dayNum == dayNum).toList();
+    String selType = initialType;
 
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Row(
-          children: [
-            Text(
-              'اليوم ${index + 1}',
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-            const Spacer(),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                statusLabel,
-                style: TextStyle(
-                  color: statusColor,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
+      barrierColor: Colors.black.withValues(alpha: 0.35),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) {
+          final filtered = dayRecs.where((r) => r.type == selType).toList();
+          final notes = filtered
+              .map((r) => r.note.trim())
+              .where((n) => n.isNotEmpty)
+              .toList();
+
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: Dialog(
+              backgroundColor: Colors.transparent,
+              insetPadding: const EdgeInsets.symmetric(horizontal: 18),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(32),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE3E7EC).withValues(alpha: 0.88),
+                      borderRadius: BorderRadius.circular(32),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.65),
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Header: Close X on left + Title centered
+                        Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: GestureDetector(
+                                onTap: () => Navigator.pop(ctx),
+                                child: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.08),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.close_rounded,
+                                    size: 20,
+                                    color: Color(0xFF142938),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Text(
+                              'إنجاز اليوم',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w900,
+                                color: const Color(0xFF142938),
+                                decoration: TextDecoration.underline,
+                                decorationColor: activePill.withValues(
+                                  alpha: 0.45,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+
+                        // 3-segment switcher: حفظ | مراجعة | تلاوة
+                        Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.78),
+                            borderRadius: BorderRadius.circular(28),
+                          ),
+                          child: Row(
+                            children: ['حفظ', 'مراجعة', 'تلاوة'].map((t) {
+                              final active = selType == t;
+                              return Expanded(
+                                child: GestureDetector(
+                                  onTap: () => setModal(() => selType = t),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: active
+                                          ? activePill
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(24),
+                                    ),
+                                    child: Text(
+                                      t,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: active
+                                            ? Colors.white
+                                            : activePill,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Recitations list for selected type
+                        if (filtered.isEmpty)
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 14,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.72),
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            child: const Text(
+                              'لا يوجد تسجيل لهذا التصنيف في هذا اليوم.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF536878),
+                              ),
+                            ),
+                          )
+                        else
+                          for (final r in filtered)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 12,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.85,
+                                        ),
+                                        borderRadius: BorderRadius.circular(24),
+                                      ),
+                                      child: Text(
+                                        r.surah,
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w900,
+                                          color: Color(0xFF142938),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 11,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: r.isJuz
+                                          ? const Color(0xFFB08D57)
+                                          : activePill,
+                                      borderRadius: BorderRadius.circular(24),
+                                    ),
+                                    child: Text(
+                                      r.grade.isNotEmpty ? r.grade : 'ممتاز',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                        const SizedBox(height: 8),
+
+                        // Bottom Note card
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'ملاحظة',
+                                style: TextStyle(
+                                  color: activePill,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                notes.isNotEmpty
+                                    ? notes.join(' · ')
+                                    : 'لا توجد ملاحظات مسجلة لهذا التصنيف.',
+                                style: const TextStyle(
+                                  color: Color(0xFF142938),
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'الطالب: ${st.name}',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            Text('إجمالي أيام الحضور الحالي: ${st.presentCount}'),
-            Text('إجمالي أيام الغياب الحالي: ${st.absentCount}'),
-            Text('إجمالي النقاط: ${st.points} نقطة'),
-          ],
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إغلاق'),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -243,69 +431,66 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
 
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text(
-          'الأشهر المؤرشفة',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        content: archs.isEmpty
-            ? const Text('لا توجد أشهر مؤرشفة لهذا الطالب بعد.')
-            : SizedBox(
-                width: double.maxFinite,
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: archs.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (_, i) {
-                    final a = archs[i];
-                    // Colored border strictly on Archived Months modal buttons
-                    return OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: borderColor, width: 1.5),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                      ),
-                      onPressed: () => Navigator.pop(context),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  a.label,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 13.5,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'الحضور: ${a.attendancePercent}% · ${a.recitations.length} تسميع',
-                                  style: const TextStyle(fontSize: 11.5),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.chevron_left_rounded),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إغلاق'),
+      builder: (_) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
           ),
-        ],
+          title: const Text(
+            'الأشهر المؤرشفة',
+            style: TextStyle(fontWeight: FontWeight.w900),
+          ),
+          content: archs.isEmpty
+              ? const Text('لا توجد أشهر مؤرشفة لهذا الطالب حالياً.')
+              : SizedBox(
+                  width: double.maxFinite,
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: archs.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, i) {
+                      final m = archs[i];
+                      return OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          side: BorderSide(color: borderColor, width: 1.4),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        onPressed: () {},
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              m.label,
+                              style: TextStyle(
+                                color: borderColor,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            Text(
+                              'حضور ${m.attendancePercent}%',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+          actions: [
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: borderColor),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('إغلاق'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -313,647 +498,892 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final st = widget.student;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isFemale = widget.circle?.isFemale ?? false;
-    final textMain = KuPalette.textMain(isDark);
-    final textMuted = KuPalette.textMuted(isDark);
-    final gradient = isFemale
-        ? KuPalette.roseGradient
-        : KuPalette.studentGradient();
-    final accent = isFemale ? AppConfig.femaleRose : KuPalette.btnStudentB;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final headerColor = _themePrimary(isFemale, isDark);
+    final cardColor = _themeCard(isFemale, isDark);
+    final activePill = _themePillActive(isFemale);
+    const goldColor = Color(0xFFB39871);
 
-    return KuBackdrop(
-      isFemale: isFemale,
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: accent.withValues(alpha: 0.90),
-          foregroundColor: Colors.white,
-          title: Text(st.name),
-          actions: [
-            IconButton(
-              icon: Icon(st.pinned ? Icons.push_pin : Icons.push_pin_outlined),
-              tooltip: 'تثبيت الطالب للتذكير',
-              onPressed: () async {
-                await widget.appState.togglePinStudent(st);
-                if (mounted) setState(() {});
-              },
-            ),
-          ],
-        ),
-        body: Column(
-          children: [
-            // Top sliding liquid pill switcher: المتابعة / النقاط
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: _PillSwitcher(
-                labels: const ['المتابعة', 'النقاط'],
-                activeIndex: _section,
-                isDark: isDark,
-                textMain: textMain,
-                gradient: gradient,
-                shadowColor: accent,
-                onChanged: (i) => setState(() => _section = i),
-              ),
-            ),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 320),
-                switchInCurve: KuPalette.easeSnappy,
-                switchOutCurve: Curves.easeIn,
-                transitionBuilder: (child, anim) => FadeTransition(
-                  opacity: anim,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0, 0.03),
-                      end: Offset.zero,
-                    ).animate(anim),
-                    child: child,
-                  ),
-                ),
-                child: _section == 0
-                    ? _buildFollowTab(
-                        st,
-                        isDark,
-                        isFemale,
-                        textMain,
-                        textMuted,
-                        gradient,
-                        accent,
-                      )
-                    : _buildPointsTab(
-                        st,
-                        isDark,
-                        textMain,
-                        textMuted,
-                        gradient,
-                        accent,
-                      ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFollowTab(
-    StudentModel st,
-    bool isDark,
-    bool isFemale,
-    Color textMain,
-    Color textMuted,
-    LinearGradient gradient,
-    Color accent,
-  ) {
     final hifzList = st.recitations.where((r) => r.type == 'حفظ').toList();
     final revList = st.recitations.where((r) => r.type == 'مراجعة').toList();
-    final allCount = st.recitations.length + st.badges.length;
+    final tilList = st.recitations.where((r) => r.type == 'تلاوة').toList();
 
-    final List<RecitationEntry> shownRecs = _filter == 1
-        ? hifzList
-        : _filter == 2
-        ? revList
-        : _filter == 3
-        ? <RecitationEntry>[]
-        : st.recitations;
+    final visibleRecs = _filter == 0
+        ? st.recitations
+        : (_filter == 1 ? hifzList : (_filter == 2 ? revList : tilList));
 
-    return ListView(
-      key: const ValueKey('follow'),
-      padding: EdgeInsets.fromLTRB(
-        16,
-        6,
-        16,
-        28 + MediaQuery.of(context).padding.bottom,
-      ),
-      children: [
-        // Hero glass stats card
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            gradient: gradient,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
-            boxShadow: [
-              BoxShadow(
-                color: accent.withValues(alpha: 0.34),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: KuBackdrop(
+        isFemale: isFemale,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Stack(
             children: [
-              Text(
-                widget.circle?.name ?? '',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.92),
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if ((widget.circle?.schedule ?? '').isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: Text(
-                    'الموعد: ${widget.circle!.schedule}',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.8),
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
+              Column(
                 children: [
-                  _MiniStat('الحضور', '${st.attendancePercent}%'),
-                  _MiniStat('الأجزاء', '${st.juzCount}'),
-                  _MiniStat('النقاط', '${st.points}'),
-                  _MiniStat('ح / غ', '${st.presentCount}/${st.absentCount}'),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        // 12-day Attendance Grid (Green strictly inside attendance grid!)
-        KuGlassCard(
-          radius: 22,
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    'سجل الحضور (الشهر الحالي)',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: textMain,
+                  // Curved Header matching 143471.jpg & 143472.jpg
+                  Container(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      MediaQuery.of(context).padding.top + 10,
+                      16,
+                      14,
                     ),
-                  ),
-                  const Spacer(),
-                  TextButton.icon(
-                    onPressed: _openArchivesModal,
-                    icon: const Icon(Icons.history_rounded, size: 17),
-                    label: Text(
-                      'الأرشيف (${st.archives.length})',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                    decoration: BoxDecoration(
+                      color: headerColor,
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(28),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: st.attGrid.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 6,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 1.15,
-                ),
-                itemBuilder: (_, i) {
-                  final v = st.attGrid[i];
-                  Color bg;
-                  Color fg = Colors.white;
-                  if (v == 'p') {
-                    bg = AppConfig.attPresent;
-                  } else if (v == 'e') {
-                    bg = AppConfig.attExcused;
-                  } else if (v == 'a') {
-                    bg = AppConfig.attAbsent;
-                  } else {
-                    bg = isDark
-                        ? AppConfig.attUnmarkedDark
-                        : AppConfig.attUnmarkedLight;
-                    fg = textMuted;
-                  }
-                  return GestureDetector(
-                    onTap: () => _openDayModal(i, v),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: bg,
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Center(
-                        child: Text(
-                          '${i + 1}',
-                          style: TextStyle(
-                            color: fg,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 12,
-                children: const [
-                  _LegendDot(color: AppConfig.attPresent, label: 'حاضر'),
-                  _LegendDot(color: AppConfig.attExcused, label: 'معذور'),
-                  _LegendDot(color: AppConfig.attAbsent, label: 'غائب'),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        // 4-tab sliding liquid pill filter: الكل / حفظ / مراجعة / شارات
-        _PillSwitcher(
-          labels: [
-            'الكل ($allCount)',
-            'حفظ (${hifzList.length})',
-            'مراجعة (${revList.length})',
-            'شارات (${st.badges.length})',
-          ],
-          activeIndex: _filter,
-          isDark: isDark,
-          textMain: textMain,
-          gradient: gradient,
-          shadowColor: accent,
-          onChanged: (i) => setState(() => _filter = i),
-        ),
-        const SizedBox(height: 12),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 280),
-          switchInCurve: KuPalette.easeSnappy,
-          switchOutCurve: Curves.easeIn,
-          transitionBuilder: (child, anim) => FadeTransition(
-            opacity: anim,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, 0.03),
-                end: Offset.zero,
-              ).animate(anim),
-              child: child,
-            ),
-          ),
-          child: Column(
-            key: ValueKey('filter_$_filter'),
-            children: [
-              if (_filter == 3 || (_filter == 0 && st.badges.isNotEmpty))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final b in st.badges)
-                        KuStatusPill(text: b, accent: KuPalette.btnGoldB),
-                    ],
-                  ),
-                ),
-              if (_filter == 3 && st.badges.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 20),
-                  child: Center(
-                    child: Text(
-                      'لا توجد شارات بعد',
-                      style: TextStyle(color: textMuted, fontSize: 13),
-                    ),
-                  ),
-                ),
-              if (_filter != 3 && shownRecs.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 20),
-                  child: Center(
-                    child: Text(
-                      'لا توجد سجلات تسميع في هذا القسم حالياً',
-                      style: TextStyle(color: textMuted, fontSize: 13),
-                    ),
-                  ),
-                ),
-              for (final r in shownRecs.reversed)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: KuGlassCard(
-                    radius: 18,
-                    padding: const EdgeInsets.all(13),
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: r.type == 'حفظ'
-                                ? gradient
-                                : KuPalette.goldGradient,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            r.type.isEmpty ? 'تسميع' : r.type,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                        GestureDetector(
+                          onTap: () => Navigator.pop(context),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 9,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFA98F6A),
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.5),
+                              ),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.menu_rounded,
+                                  color: Colors.white,
+                                  size: 18,
+                                ),
+                                SizedBox(width: 6),
+                                Text(
+                                  'القائمة',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13.5,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                r.surah.isNotEmpty
-                                    ? r.surah
-                                    : (r.pages.isNotEmpty
-                                          ? r.pages
-                                          : 'جلسة تسميع'),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 14,
-                                  color: textMain,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                [
-                                  r.pages,
-                                  r.grade,
-                                  r.date,
-                                  r.note,
-                                ].where((e) => e.trim().isNotEmpty).join(' · '),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: textMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPointsTab(
-    StudentModel st,
-    bool isDark,
-    Color textMain,
-    Color textMuted,
-    LinearGradient gradient,
-    Color accent,
-  ) {
-    final hist = st.pointsHistory.reversed.toList();
-    return Column(
-      key: const ValueKey('points'),
-      children: [
-        // Overlapping balance card (matches spPanelPoints)
-        Container(
-          margin: const EdgeInsets.fromLTRB(26, 8, 26, 0),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-          decoration: BoxDecoration(
-            color: isDark
-                ? const Color(0xFF142738).withValues(alpha: 0.9)
-                : Colors.white.withValues(alpha: 0.88),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.7),
-            ),
-          ),
-          child: Center(
-            child: TweenAnimationBuilder<int>(
-              tween: IntTween(begin: 0, end: st.points),
-              duration: const Duration(milliseconds: 700),
-              curve: KuPalette.easeSnappy,
-              builder: (_, val, __) => Text(
-                '$val نقطة',
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w900,
-                  color: accent,
-                ),
-              ),
-            ),
-          ),
-        ),
-        // Full-bleed rounded-top Blue/Rose sheet
-        Expanded(
-          child: Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              gradient: gradient,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(30),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: accent.withValues(alpha: 0.36),
-                  blurRadius: 20,
-                  offset: const Offset(0, -4),
-                ),
-              ],
-            ),
-            child: hist.isEmpty
-                ? const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        'لا يوجد سجل نقاط مسجّل بعد.',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  )
-                : ListView.separated(
-                    padding: EdgeInsets.fromLTRB(
-                      18,
-                      22,
-                      18,
-                      26 + MediaQuery.of(context).padding.bottom,
-                    ),
-                    itemCount: hist.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) {
-                      final h = hist[i];
-                      final delta = (h['delta'] is num)
-                          ? (h['delta'] as num).toInt()
-                          : int.tryParse((h['delta'] ?? '0').toString()) ?? 0;
-                      final reason = (h['reason'] ?? 'تعديل نقاط').toString();
-                      final date = (h['date'] ?? '').toString();
-                      final positive = delta >= 0;
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.32),
-                          ),
-                        ),
-                        child: Row(
+                        Row(
                           children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    reason,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                            GestureDetector(
+                              onTap: () => widget.appState.toggleDark(),
+                              child: Container(
+                                width: 78,
+                                height: 40,
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.25),
+                                  borderRadius: BorderRadius.circular(24),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.22),
                                   ),
-                                  if (date.isNotEmpty)
-                                    Text(
-                                      date,
-                                      style: TextStyle(
+                                ),
+                                child: AnimatedAlign(
+                                  duration: const Duration(milliseconds: 220),
+                                  alignment: isDark
+                                      ? Alignment.centerRight
+                                      : Alignment.centerLeft,
+                                  child: Container(
+                                    width: 30,
+                                    height: 30,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.16,
+                                      ),
+                                      border: Border.all(
                                         color: Colors.white.withValues(
-                                          alpha: 0.78,
+                                          alpha: 0.6,
                                         ),
-                                        fontSize: 11.5,
                                       ),
                                     ),
-                                ],
+                                    child: Icon(
+                                      isDark
+                                          ? Icons.dark_mode_outlined
+                                          : Icons.wb_sunny_outlined,
+                                      color: Colors.amber.shade200,
+                                      size: 16,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 11,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: positive
-                                    ? Colors.white
-                                    : KuPalette.btnRoseB,
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                positive ? '+$delta' : '$delta',
-                                style: TextStyle(
-                                  color: positive ? accent : Colors.white,
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 12.5,
+                            const SizedBox(width: 10),
+                            GestureDetector(
+                              onTap: () => Navigator.pop(context),
+                              child: Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white.withValues(alpha: 0.10),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.55),
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.notifications_none_rounded,
+                                  color: Colors.white,
+                                  size: 20,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                      );
-                    },
+                      ],
+                    ),
                   ),
+
+                  // Morphing Top Pill Switcher: المتابعة والحفظ | النقاط
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: _section == 0 ? 7 : 3,
+                          child: GestureDetector(
+                            onTap: () => setState(() => _section = 0),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 240),
+                              height: 46,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: _section == 0 ? cardColor : Colors.white,
+                                borderRadius: BorderRadius.circular(26),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.06),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: Text(
+                                'المتابعة والحفظ',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 13.5,
+                                  color: _section == 0
+                                      ? Colors.white
+                                      : const Color(0xFF142938),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          flex: _section == 1 ? 7 : 3,
+                          child: GestureDetector(
+                            onTap: () => setState(() => _section = 1),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 240),
+                              height: 46,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: _section == 1 ? cardColor : Colors.white,
+                                borderRadius: BorderRadius.circular(26),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.06),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: Text(
+                                'النقاط',
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 13.5,
+                                  color: _section == 1
+                                      ? Colors.white
+                                      : const Color(0xFF142938),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // Body switches between المتابعة والحفظ (143471/143473) and النقاط (143472)
+                  Expanded(
+                    child: _section == 1
+                        ? _buildPointsTab(st, cardColor, activePill, isDark)
+                        : _buildFollowUpTab(
+                            st,
+                            cardColor,
+                            activePill,
+                            goldColor,
+                            isDark,
+                            visibleRecs,
+                            hifzList.length,
+                            revList.length,
+                            tilList.length,
+                          ),
+                  ),
+                ],
+              ),
+
+              // Floating Home Button at Bottom Center
+              Positioned(
+                bottom: 22,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: GestureDetector(
+                    onTap: () =>
+                        Navigator.of(context)
+                            .popUntil((route) => route.isFirst),
+                    child: Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        color: cardColor.withValues(alpha: 0.92),
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.18),
+                            blurRadius: 12,
+                            offset: const Offset(0, 5),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.home_outlined,
+                        color: Colors.white,
+                        size: 26,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
-}
 
-class _PillSwitcher extends StatelessWidget {
-  final List<String> labels;
-  final int activeIndex;
-  final bool isDark;
-  final Color textMain;
-  final LinearGradient gradient;
-  final Color shadowColor;
-  final ValueChanged<int> onChanged;
+  Widget _buildFollowUpTab(
+    StudentModel st,
+    Color cardColor,
+    Color activePill,
+    Color goldColor,
+    bool isDark,
+    List<RecitationEntry> visibleRecs,
+    int hifzCnt,
+    int revCnt,
+    int tilCnt,
+  ) {
+    final ratio = (st.juzCount / 30.0).clamp(0.0, 1.0);
+    final monthLabel = st.activeLabel.isNotEmpty
+        ? st.activeLabel
+        : 'الشهر الحالي';
 
-  const _PillSwitcher({
-    required this.labels,
-    required this.activeIndex,
-    required this.isDark,
-    required this.textMain,
-    required this.gradient,
-    required this.shadowColor,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final count = labels.length;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final w = constraints.maxWidth - 8;
-        final itemW = count == 0 ? w : w / count;
-        return Container(
-          height: 44,
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: KuPalette.glassChip(isDark),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Stack(
-            children: [
-              AnimatedPositioned(
-                duration: const Duration(milliseconds: 340),
-                curve: KuPalette.easeSnappy,
-                top: 0,
-                bottom: 0,
-                right: activeIndex * itemW,
-                width: itemW,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: gradient,
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: shadowColor.withValues(alpha: 0.3),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
+      children: [
+        // Archived Months White Pill Bar (Matches 143471.jpg)
+        GestureDetector(
+          onTap: _openArchivesModal,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1A2D3D) : Colors.white,
+              borderRadius: BorderRadius.circular(26),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.calendar_today_outlined,
+                        size: 16,
+                        color: activePill,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(
+                            text: 'الأشهر المؤرشفة: ',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13,
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF142938),
+                            ),
+                            children: [
+                              TextSpan(
+                                text: monthLabel,
+                                style: TextStyle(
+                                  color: activePill,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ),
-              Row(
-                children: [
-                  for (int i = 0; i < count; i++)
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => onChanged(i),
-                        child: Center(
-                          child: AnimatedDefaultTextStyle(
-                            duration: const Duration(milliseconds: 220),
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                              color: i == activeIndex ? Colors.white : textMain,
-                            ),
-                            child: Text(
-                              labels[i],
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+                Text(
+                  'تغيير ▾',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                    color: isDark ? Colors.white70 : const Color(0xFF142938),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Hero Student Card (Matches 143471.jpg)
+        Container(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(30),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.12),
+                blurRadius: 16,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
-        );
-      },
+          child: Column(
+            children: [
+              Text(
+                st.name,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                widget.circle?.name ?? '',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white.withValues(alpha: 0.90),
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              // Color-changing Pin Button (Gold -> White with red/accent text when pinned!)
+              SizedBox(
+                width: 240,
+                height: 46,
+                child: ElevatedButton(
+                  onPressed: () async {
+                    await widget.appState.togglePinStudent(st);
+                    if (mounted) setState(() {});
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: st.pinned ? Colors.white : goldColor,
+                    foregroundColor: st.pinned
+                        ? const Color(0xFFD93848)
+                        : Colors.white,
+                    elevation: 0,
+                    shape: const StadiumBorder(),
+                    side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.70),
+                      width: 1,
+                    ),
+                  ),
+                  child: Text(
+                    st.pinned ? 'مثبّت (إلغاء التثبيت)' : 'تثبيت',
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'تقدم الأجزاء المحفوظة',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  ),
+                  Text(
+                    '${st.juzCount} / 30 جزء',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              LayoutBuilder(
+                builder: (_, c) => Stack(
+                  alignment: Alignment.centerRight,
+                  children: [
+                    Container(
+                      height: 12,
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 240),
+                      height: 12,
+                      width: (c.maxWidth * ratio).clamp(16.0, c.maxWidth),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD7BC94),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.55),
+                          width: 1,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Attendance Grid Card (Matches 143471.jpg & 143473.jpg)
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(30),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.10),
+                blurRadius: 16,
+                offset: const Offset(0, 7),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'سجل الحضور',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      _LegendDot(color: const Color(0xFF26D07C), label: 'حاضر'),
+                      const SizedBox(width: 8),
+                      _LegendDot(color: const Color(0xFFF59E0B), label: 'بإذن'),
+                      const SizedBox(width: 8),
+                      _LegendDot(color: const Color(0xFFFF6B81), label: 'غائب'),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 6,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 1.05,
+                ),
+                itemCount: st.attGrid.length,
+                itemBuilder: (_, i) {
+                  final code = st.attGrid[i];
+                  final dayNum = i + 1;
+                  Color bg;
+                  Color fg;
+                  String sym;
+                  if (code == 'p') {
+                    bg = const Color(0xFF26D07C);
+                    fg = const Color(0xFF0A3622);
+                    sym = 'ح';
+                  } else if (code == 'e') {
+                    bg = const Color(0xFFF59E0B);
+                    fg = const Color(0xFF422006);
+                    sym = 'م';
+                  } else if (code == 'a') {
+                    bg = const Color(0xFFFF6B81);
+                    fg = Colors.white;
+                    sym = 'غ';
+                  } else {
+                    bg = const Color(0xFFE5E9EE);
+                    fg = Colors.white;
+                    sym = '-';
+                  }
+                  return GestureDetector(
+                    onTap: () => _openDayAchievementModal(dayNum),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: bg,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '$dayNum',
+                            style: TextStyle(
+                              color: fg,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            sym,
+                            style: TextStyle(
+                              color: fg,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // 4-tab Filter Pill Bar: الكل | حفظ | مراجعة | تلاوة (Matches 143473.jpg)
+        Container(
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1A2D3D) : Colors.white,
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.05),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              _FilterPill(
+                label: 'الكل (${st.recitations.length})',
+                active: _filter == 0,
+                activeColor: activePill,
+                onTap: () => setState(() => _filter = 0),
+              ),
+              _FilterPill(
+                label: 'حفظ ($hifzCnt)',
+                active: _filter == 1,
+                activeColor: activePill,
+                onTap: () => setState(() => _filter = 1),
+              ),
+              _FilterPill(
+                label: 'مراجعة ($revCnt)',
+                active: _filter == 2,
+                activeColor: activePill,
+                onTap: () => setState(() => _filter = 2),
+              ),
+              _FilterPill(
+                label: 'تلاوة ($tilCnt)',
+                active: _filter == 3,
+                activeColor: activePill,
+                onTap: () => setState(() => _filter = 3),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Recitation Pill Rows (Matches 143473.jpg)
+        for (final r in visibleRecs)
+          GestureDetector(
+            onTap: () =>
+                _openDayAchievementModal(r.dayNum, initialType: r.type),
+            child: Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(28),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '${r.dayNum}',
+                      style: TextStyle(
+                        color: activePill,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      r.surah,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.24),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      r.grade,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.28),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(
+                      r.isJuz ? 'سرد جزء' : r.type,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  // Points Tab (Matches 143472.jpg)
+  Widget _buildPointsTab(
+    StudentModel st,
+    Color cardColor,
+    Color activePill,
+    bool isDark,
+  ) {
+    final history = st.pointsHistory;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(0, 6, 0, 110),
+      children: [
+        // White overlapping balance card
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 26),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 26),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF1A2D3D) : Colors.white,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(30),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              '${st.points} نقطة',
+              style: TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w900,
+                color: isDark ? Colors.white : activePill,
+              ),
+            ),
+          ),
+        ),
+        // Full-bleed colored history sheet below
+        Container(
+          constraints: const BoxConstraints(minHeight: 380),
+          padding: const EdgeInsets.fromLTRB(20, 26, 20, 40),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
+          ),
+          child: history.isEmpty
+              ? Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 46,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 58,
+                        height: 58,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.20),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: const Icon(
+                          Icons.monetization_on_outlined,
+                          color: Colors.white,
+                          size: 30,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'لا يوجد نقاط إلى هذه اللحظة',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16.5,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'ستظهر إشعارات إرسال وخصم النقاط هنا فور إضافتها من الإدارة.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (final h in history)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                (h['reason'] ?? h['note'] ?? 'تعديل نقاط')
+                                    .toString(),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${h['amount'] ?? h['delta'] ?? 0}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ],
     );
   }
 }
@@ -977,38 +1407,57 @@ class _LegendDot extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 4),
-        Text(label, style: const TextStyle(fontSize: 11)),
+        Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
       ],
     );
   }
 }
 
-class _MiniStat extends StatelessWidget {
+class _FilterPill extends StatelessWidget {
   final String label;
-  final String value;
-  const _MiniStat(this.label, this.value);
+  final bool active;
+  final Color activeColor;
+  final VoidCallback onTap;
+
+  const _FilterPill({
+    required this.label,
+    required this.active,
+    required this.activeColor,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 19,
-            fontWeight: FontWeight.w900,
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: active ? activeColor : Colors.transparent,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w900,
+              color: active ? Colors.white : const Color(0xFF142938),
+            ),
           ),
         ),
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.84),
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

@@ -135,10 +135,16 @@ class _AdminScreenState extends State<AdminScreen>
   @override
   Widget build(BuildContext context) {
     final s = widget.appState;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return KuBackdrop(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
+          backgroundColor: isDark
+              ? const Color(0xFF0F2739)
+              : AppConfig.primaryBlue,
+          foregroundColor: Colors.white,
+          elevation: 0,
           title: const Text('الإدارة العامة'),
           actions: [
             IconButton(
@@ -169,6 +175,9 @@ class _AdminScreenState extends State<AdminScreen>
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white70,
             indicatorColor: AppConfig.lightGold,
+            indicatorWeight: 3,
+            labelStyle: const TextStyle(fontWeight: FontWeight.w900),
+            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700),
             tabs: const [
               Tab(text: 'الحلقات'),
               Tab(text: 'النقاط'),
@@ -203,6 +212,27 @@ class _AdminScreenState extends State<AdminScreen>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: SwitchListTile(
+            secondary: Icon(
+              s.ramadanMode ? Icons.nights_stay : Icons.nights_stay_outlined,
+              color: s.ramadanMode ? AppConfig.gold : null,
+            ),
+            title: const Text(
+              'وضع رمضان (فوانيس + أيقونة رمضان)',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+            subtitle: Text(
+              s.ramadanMode ? 'مفعّل حالياً في الرئيسية' : 'غير مفعّل',
+            ),
+            value: s.ramadanMode,
+            onChanged: (_) async {
+              await s.toggleRamadan();
+              if (mounted) setState(() {});
+            },
+          ),
+        ),
         FilledButton.icon(
           onPressed: _createCircle,
           icon: const Icon(Icons.add),
@@ -229,37 +259,261 @@ class _AdminScreenState extends State<AdminScreen>
               subtitle: Text(
                 '${c.students.length} طالب · ${c.schedule.isEmpty ? "بدون موعد" : c.schedule}',
               ),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline, color: Colors.red),
-                onPressed: () async {
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('حذف الحلقة'),
-                      content: Text('هل تريد حذف حلقة "${c.name}" نهائياً؟'),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, false),
-                          child: const Text('إلغاء'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.people_outline_rounded),
+                    tooltip: 'إدارة وحذف طلاب الحلقة',
+                    onPressed: () => _manageCircleStudentsDialog(s, c),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.swap_horiz_rounded),
+                    tooltip: 'نقل طالب لحلقة أخرى',
+                    onPressed: () => _transferStudentDialog(s, c),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined),
+                    tooltip: 'تعديل اسم الحلقة',
+                    onPressed: () => _renameCircleDialog(s, c),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                    onPressed: () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('حذف الحلقة'),
+                          content: Text(
+                            'هل تريد حذف حلقة "${c.name}" نهائياً؟',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text('إلغاء'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('حذف'),
+                            ),
+                          ],
                         ),
-                        FilledButton(
-                          onPressed: () => Navigator.pop(ctx, true),
-                          child: const Text('حذف'),
-                        ),
-                      ],
-                    ),
-                  );
-                  if (ok == true) {
-                    if (!await s.deleteCircleAdmin(c.id)) {
-                      _toast('تعذر الحذف، تحقق من الإنترنت');
-                    }
-                    if (mounted) setState(() {});
-                  }
-                },
+                      );
+                      if (ok == true) {
+                        if (!await s.deleteCircleAdmin(c.id)) {
+                          _toast('تعذر الحذف، تحقق من الإنترنت');
+                        }
+                        if (mounted) setState(() {});
+                      }
+                    },
+                  ),
+                ],
               ),
             ),
           ),
       ],
+    );
+  }
+
+  Future<void> _renameCircleDialog(AppState s, CircleModel c) async {
+    final ctrl = TextEditingController(text: c.name);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('تعديل اسم الحلقة'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          textDirection: TextDirection.rtl,
+          decoration: const InputDecoration(labelText: 'اسم الحلقة الجديد'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    final newName = ctrl.text.trim();
+    if (ok == true && newName.isNotEmpty && newName != c.name) {
+      c.name = newName;
+      await s.saveCircleAsAdmin(c);
+      if (mounted) setState(() {});
+      _toast('تم تعديل اسم الحلقة إلى «$newName»');
+    }
+  }
+
+  Future<void> _transferStudentDialog(
+    AppState s,
+    CircleModel fromCircle,
+  ) async {
+    if (fromCircle.students.isEmpty) {
+      _toast('لا يوجد طلاب في هذه الحلقة للنقل');
+      return;
+    }
+    final others = s.circles.where((x) => x.id != fromCircle.id).toList();
+    if (others.isEmpty) {
+      _toast('أضف حلقة أخرى أولاً لنقل الطلاب إليها');
+      return;
+    }
+    StudentModel selectedStudent = fromCircle.students.first;
+    CircleModel targetCircle = others.first;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          title: const Text('نقل طالب إلى حلقة أخرى'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<StudentModel>(
+                value: selectedStudent,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'اختر الطالب'),
+                items: fromCircle.students
+                    .map(
+                      (st) => DropdownMenuItem(value: st, child: Text(st.name)),
+                    )
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setD(() => selectedStudent = v);
+                },
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<CircleModel>(
+                value: targetCircle,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'الحلقة الجديدة'),
+                items: others
+                    .map(
+                      (tc) => DropdownMenuItem(value: tc, child: Text(tc.name)),
+                    )
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setD(() => targetCircle = v);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('نقل الطالب'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok == true) {
+      fromCircle.students.removeWhere((e) => e.id == selectedStudent.id);
+      selectedStudent.circleId = targetCircle.id;
+      targetCircle.students.add(selectedStudent);
+      await s.saveCircleAsAdmin(fromCircle);
+      await s.saveCircleAsAdmin(targetCircle);
+      if (mounted) setState(() {});
+      _toast('تم نقل «${selectedStudent.name}» إلى «${targetCircle.name}»');
+    }
+  }
+
+  Future<void> _manageCircleStudentsDialog(AppState s, CircleModel c) async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
+            title: Text('طلاب حلقة «${c.name}» (${c.students.length})'),
+            content: c.students.isEmpty
+                ? const Text('لا يوجد طلاب في هذه الحلقة.')
+                : SizedBox(
+                    width: double.maxFinite,
+                    height: 320,
+                    child: ListView.separated(
+                      itemCount: c.students.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final st = c.students[i];
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                          ),
+                          title: Text(
+                            st.name,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          subtitle: Text(
+                            'حضور ${st.attendancePercent}% · ${st.points} نقطة',
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              color: Colors.red,
+                            ),
+                            tooltip: 'حذف الطالب',
+                            onPressed: () async {
+                              final ok = await showDialog<bool>(
+                                context: ctx,
+                                builder: (cCtx) => AlertDialog(
+                                  title: const Text('تأكيد حذف الطالب'),
+                                  content: Text(
+                                    'هل تريد حذف «${st.name}» نهائياً من الحلقة؟',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(cCtx, false),
+                                      child: const Text('إلغاء'),
+                                    ),
+                                    FilledButton(
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: Colors.red,
+                                      ),
+                                      onPressed: () =>
+                                          Navigator.pop(cCtx, true),
+                                      child: const Text('حذف'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (ok == true) {
+                                c.students.removeWhere((e) => e.id == st.id);
+                                await s.saveCircleAsAdmin(c);
+                                setD(() {});
+                                if (mounted) setState(() {});
+                                _toast('تم حذف «${st.name}»');
+                              }
+                            },
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إغلاق'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

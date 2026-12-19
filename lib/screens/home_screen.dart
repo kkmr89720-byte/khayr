@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -5,7 +7,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/app_state.dart';
 import '../core/config.dart';
 import '../core/ku_glass.dart';
-import '../core/models.dart';
 import 'adhkar_screen.dart';
 import 'admin_screen.dart';
 import 'student_panel.dart';
@@ -21,7 +22,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  int _tab = 0; // 0 = student, 1 = adhkar
+  int _tab = -1; // -1 = resting (both equal), 0 = student, 1 = adhkar
 
   void _showNotificationModal() {
     final ann = widget.appState.visibleAnnouncement;
@@ -294,7 +295,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       for (final link in s.socialLinks)
                         ListTile(
                           dense: true,
-                          leading: const Icon(Icons.link, size: 18),
+                          leading: _socialPlatformBadge(link.label, link.value),
                           title: Text(link.label),
                           onTap: () async {
                             final safe = AppConfig.formatSafeUrl(link.value);
@@ -318,83 +319,93 @@ class _HomeScreenState extends State<HomeScreen> {
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: KuBackdrop(
-          child: Column(
+          child: Stack(
             children: [
-              KuTopBar(
-                isDark: s.isDark,
-                unread: s.hasUnreadNotif,
-                onMenu: () => _scaffoldKey.currentState?.openDrawer(),
-                onBell: _showNotificationModal,
-                onToggleDark: s.toggleDark,
-                center: s.ramadanMode
-                    ? KuSway(
-                        active: true,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: Image.asset(
-                            'assets/icon_ramadan.png',
-                            width: 36,
-                            height: 36,
+              Column(
+                children: [
+                  KuTopBar(
+                    isDark: s.isDark,
+                    unread: s.hasUnreadNotif,
+                    onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+                    onBell: _showNotificationModal,
+                    onToggleDark: s.toggleDark,
+                    center: s.ramadanMode
+                        ? KuSway(
+                            active: true,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.asset(
+                                'assets/icon_ramadan.png',
+                                width: 36,
+                                height: 36,
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
+                  Expanded(
+                    child: RefreshIndicator(
+                      onRefresh: s.refreshAll,
+                      child: ListView(
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          18,
+                          16,
+                          28 + MediaQuery.of(context).padding.bottom,
+                        ),
+                        children: [
+                          KuReveal(
+                            stagger: 1,
+                            child: _HomeTabs(
+                              index: _tab,
+                              onChanged: (i) =>
+                                  setState(() => _tab = (_tab == i ? -1 : i)),
+                            ),
                           ),
-                        ),
-                      )
-                    : null,
-              ),
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: s.refreshAll,
-                  child: ListView(
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      18,
-                      16,
-                      28 + MediaQuery.of(context).padding.bottom,
-                    ),
-                    children: [
-                      KuReveal(
-                        stagger: 1,
-                        child: _HomeTabs(
-                          index: _tab,
-                          onChanged: (i) => setState(() => _tab = i),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 380),
-                        switchInCurve: KuPalette.easeSnappy,
-                        switchOutCurve: Curves.easeIn,
-                        layoutBuilder: (current, previous) => Stack(
-                          alignment: Alignment.topCenter,
-                          children: [...previous, if (current != null) current],
-                        ),
-                        transitionBuilder: (child, anim) => FadeTransition(
-                          opacity: anim,
-                          child: SlideTransition(
-                            position: Tween<Offset>(
-                              begin: const Offset(0, 0.04),
-                              end: Offset.zero,
-                            ).animate(anim),
-                            child: child,
-                          ),
-                        ),
-                        child: _tab == 0
-                            ? Column(
-                                key: const ValueKey('student'),
-                                children: [
-                                  StudentPanel(appState: s),
-                                  const SizedBox(height: 16),
-                                  KuReveal(
+                          const SizedBox(height: 16),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 380),
+                            switchInCurve: KuPalette.easeSnappy,
+                            switchOutCurve: Curves.easeIn,
+                            layoutBuilder: (current, previous) => Stack(
+                              alignment: Alignment.topCenter,
+                              children: [
+                                ...previous,
+                                if (current != null) current,
+                              ],
+                            ),
+                            transitionBuilder: (child, anim) => FadeTransition(
+                              opacity: anim,
+                              child: SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(0, 0.04),
+                                  end: Offset.zero,
+                                ).animate(anim),
+                                child: child,
+                              ),
+                            ),
+                            child: _tab == -1
+                                ? KuReveal(
+                                    key: const ValueKey('stars'),
                                     stagger: 2,
                                     child: _starsCard(s, textMain, textMuted),
-                                  ),
-                                ],
-                              )
-                            : const AdhkarPanel(key: ValueKey('adhkar')),
+                                  )
+                                : (_tab == 0
+                                      ? StudentPanel(
+                                          key: const ValueKey('student'),
+                                          appState: s,
+                                        )
+                                      : const AdhkarPanel(
+                                          key: ValueKey('adhkar'),
+                                        )),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                ],
               ),
+              if (s.ramadanMode) const _RamadanLanternsOverlay(),
             ],
           ),
         ),
@@ -509,12 +520,17 @@ class _HomeTabs extends StatelessWidget {
       builder: (context, c) {
         const gap = 12.0;
         final total = c.maxWidth - gap;
-        final big = total * 0.64;
+        final equal = total * 0.5;
+        final big = total * 0.68;
         final small = total - big;
+        final w0 = index == -1 ? equal : (index == 0 ? big : small);
+        final w1 = index == -1 ? equal : (index == 1 ? big : small);
+        final h = index == -1 ? 116.0 : 80.0;
         return Row(
           children: [
             _TabTile(
-              width: index == 0 ? big : small,
+              width: w0,
+              height: h,
               selected: index == 0,
               gradient: KuPalette.studentGradient(),
               shadow: KuPalette.btnStudentB,
@@ -524,11 +540,12 @@ class _HomeTabs extends StatelessWidget {
             ),
             const SizedBox(width: gap),
             _TabTile(
-              width: index == 1 ? big : small,
+              width: w1,
+              height: h,
               selected: index == 1,
               gradient: KuPalette.goldGradient,
               shadow: KuPalette.btnGoldB,
-              icon: Icons.auto_awesome_rounded,
+              icon: Icons.grain_rounded,
               label: 'أذكار',
               onTap: () => onChanged(1),
             ),
@@ -541,6 +558,7 @@ class _HomeTabs extends StatelessWidget {
 
 class _TabTile extends StatelessWidget {
   final double width;
+  final double height;
   final bool selected;
   final LinearGradient gradient;
   final Color shadow;
@@ -550,6 +568,7 @@ class _TabTile extends StatelessWidget {
 
   const _TabTile({
     required this.width,
+    this.height = 80,
     required this.selected,
     required this.gradient,
     required this.shadow,
@@ -575,7 +594,7 @@ class _TabTile extends StatelessWidget {
       duration: const Duration(milliseconds: 460),
       curve: KuPalette.easeSnappy,
       width: width,
-      height: 80,
+      height: height,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         gradient: gradient,
@@ -656,4 +675,219 @@ class _TabTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Four gently swaying Ramadan lanterns (2 right, 2 left, staggered heights).
+/// Shown ONLY on the Home Screen when Ramadan mode is enabled.
+class _RamadanLanternsOverlay extends StatefulWidget {
+  const _RamadanLanternsOverlay();
+
+  @override
+  State<_RamadanLanternsOverlay> createState() =>
+      _RamadanLanternsOverlayState();
+}
+
+class _RamadanLanternsOverlayState extends State<_RamadanLanternsOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3600),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  Widget _buildLantern({
+    required double cordHeight,
+    required double size,
+    required double phase,
+  }) {
+    return AnimatedBuilder(
+      animation: _ctrl,
+      builder: (_, __) {
+        final angle = math.sin((_ctrl.value * math.pi) + phase) * 0.11;
+        return Transform.rotate(
+          alignment: Alignment.topCenter,
+          angle: angle,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 1.8,
+                height: cordHeight,
+                color: const Color(0xFFD4AF37).withValues(alpha: 0.85),
+              ),
+              CustomPaint(
+                size: Size(size, size * 1.45),
+                painter: _LanternPainter(),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final topOffset = MediaQuery.of(context).padding.top + 62;
+    return Positioned(
+      top: topOffset,
+      left: 0,
+      right: 0,
+      child: IgnorePointer(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Right side in RTL: 2 lanterns (one high, one low)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildLantern(cordHeight: 16, size: 22, phase: 0.0),
+                  const SizedBox(width: 8),
+                  _buildLantern(cordHeight: 42, size: 18, phase: 1.2),
+                ],
+              ),
+              // Left side in RTL: 2 lanterns (one low, one high)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildLantern(cordHeight: 42, size: 18, phase: 0.7),
+                  const SizedBox(width: 8),
+                  _buildLantern(cordHeight: 16, size: 22, phase: 1.9),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LanternPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final gold = Paint()..color = const Color(0xFFD4AF37);
+    final glow = Paint()
+      ..color = const Color(0xFFFFD54F).withValues(alpha: 0.45)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
+    final glass = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFFFFF3C4), Color(0xFFE0B153)],
+      ).createShader(Rect.fromLTWH(w * 0.2, h * 0.28, w * 0.6, h * 0.45));
+
+    // Soft glow
+    canvas.drawCircle(Offset(w / 2, h * 0.5), w * 0.48, glow);
+    // Top cap
+    final cap = Path()
+      ..moveTo(w * 0.5, 0)
+      ..lineTo(w * 0.82, h * 0.26)
+      ..lineTo(w * 0.18, h * 0.26)
+      ..close();
+    canvas.drawPath(cap, gold);
+    // Body
+    final body = Path()
+      ..moveTo(w * 0.18, h * 0.26)
+      ..lineTo(w * 0.82, h * 0.26)
+      ..lineTo(w * 0.68, h * 0.76)
+      ..lineTo(w * 0.32, h * 0.76)
+      ..close();
+    canvas.drawPath(body, glass);
+    // Outline
+    canvas.drawPath(
+      body,
+      Paint()
+        ..color = const Color(0xFF9C7624)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+    // Bottom base
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * 0.26, h * 0.76, w * 0.48, h * 0.10),
+        const Radius.circular(3),
+      ),
+      gold,
+    );
+    // Bottom tip
+    final tip = Path()
+      ..moveTo(w * 0.38, h * 0.86)
+      ..lineTo(w * 0.62, h * 0.86)
+      ..lineTo(w * 0.50, h)
+      ..close();
+    canvas.drawPath(tip, gold);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+Widget _socialPlatformBadge(String label, String url) {
+  final s = '${label.toLowerCase()} ${url.toLowerCase()}';
+  IconData icon = Icons.language_rounded;
+  Color color = KuPalette.btnStudentB;
+
+  if (s.contains('facebook') || s.contains('fb.com') || s.contains('فيس')) {
+    icon = Icons.facebook_rounded;
+    color = const Color(0xFF1877F2);
+  } else if (s.contains('whatsapp') ||
+      s.contains('wa.me') ||
+      s.contains('واتس')) {
+    icon = Icons.chat_rounded;
+    color = const Color(0xFF25D366);
+  } else if (s.contains('instagram') ||
+      s.contains('instagr.am') ||
+      s.contains('انست') ||
+      s.contains('إنست')) {
+    icon = Icons.camera_alt_rounded;
+    color = const Color(0xFFE4405F);
+  } else if (s.contains('youtube') ||
+      s.contains('youtu.be') ||
+      s.contains('يوتيوب')) {
+    icon = Icons.play_circle_fill_rounded;
+    color = const Color(0xFFFF0000);
+  } else if (s.contains('telegram') ||
+      s.contains('t.me') ||
+      s.contains('تيل')) {
+    icon = Icons.send_rounded;
+    color = const Color(0xFF229ED9);
+  } else if (s.contains('tiktok') || s.contains('تيك')) {
+    icon = Icons.music_note_rounded;
+    color = const Color(0xFF111827);
+  } else if (s.contains('twitter') ||
+      s.contains('x.com') ||
+      s.contains('تويتر')) {
+    icon = Icons.alternate_email_rounded;
+    color = const Color(0xFF1F2937);
+  } else if (s.contains('tel:') || s.contains('هاتف') || s.contains('اتصال')) {
+    icon = Icons.phone_rounded;
+    color = const Color(0xFF0D9488);
+  } else if (s.contains('mailto:') ||
+      s.contains('بريد') ||
+      s.contains('ايميل') ||
+      s.contains('إيميل')) {
+    icon = Icons.email_rounded;
+    color = const Color(0xFF475569);
+  }
+
+  return Container(
+    width: 32,
+    height: 32,
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Icon(icon, color: color, size: 18),
+  );
 }

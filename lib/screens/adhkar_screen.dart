@@ -39,6 +39,9 @@ class _AdhkarPanelState extends State<AdhkarPanel> {
   String _cat = _all;
   final Map<String, int> _counts = {};
   final Set<String> _open = {};
+  final Map<String, GlobalKey> _itemKeys = {};
+
+  GlobalKey _keyFor(String k) => _itemKeys.putIfAbsent(k, () => GlobalKey());
 
   List<MapEntry<String, Map<String, dynamic>>> _items() {
     final out = <MapEntry<String, Map<String, dynamic>>>[];
@@ -145,26 +148,69 @@ class _AdhkarPanelState extends State<AdhkarPanel> {
               key: ValueKey('cat_$_cat'),
               children: [
                 for (int i = 0; i < items.length; i++)
-                  _DhikrCard(
-                    title: (items[i].value['title'] ?? '').toString(),
-                    text: (items[i].value['text'] ?? '').toString(),
-                    target: (items[i].value['target'] as int?) ?? 1,
-                    count: _counts[items[i].key] ?? 0,
-                    gold: i.isOdd,
-                    open: _open.contains(items[i].key),
-                    onToggle: () => setState(() {
-                      final k = items[i].key;
-                      if (!_open.remove(k)) _open.add(k);
-                    }),
-                    onCount: () {
-                      final k = items[i].key;
-                      final target = (items[i].value['target'] as int?) ?? 1;
-                      final cur = _counts[k] ?? 0;
-                      if (cur < target) {
-                        HapticFeedback.selectionClick();
-                        setState(() => _counts[k] = cur + 1);
-                      }
-                    },
+                  KeyedSubtree(
+                    key: _keyFor(items[i].key),
+                    child: _DhikrCard(
+                      title: (items[i].value['title'] ?? '').toString(),
+                      text: (items[i].value['text'] ?? '').toString(),
+                      target: (items[i].value['target'] as int?) ?? 1,
+                      count: _counts[items[i].key] ?? 0,
+                      gold: i.isOdd,
+                      open: _open.contains(items[i].key),
+                      onToggle: () => setState(() {
+                        final k = items[i].key;
+                        if (!_open.remove(k)) _open.add(k);
+                      }),
+                      onCount: () {
+                        final k = items[i].key;
+                        final target = (items[i].value['target'] as int?) ?? 1;
+                        final cur = _counts[k] ?? 0;
+                        // First tap expands the dhikr text so the user reads it
+                        if (!_open.contains(k) && cur < target) {
+                          HapticFeedback.selectionClick();
+                          setState(() => _open.add(k));
+                          return;
+                        }
+                        if (cur < target) {
+                          final next = cur + 1;
+                          if (next >= target) {
+                            HapticFeedback.mediumImpact();
+                            String? nextKey;
+                            for (int j = i + 1; j < items.length; j++) {
+                              final jk = items[j].key;
+                              final jt =
+                                  (items[j].value['target'] as int?) ?? 1;
+                              if ((_counts[jk] ?? 0) < jt) {
+                                nextKey = jk;
+                                break;
+                              }
+                            }
+                            setState(() {
+                              _counts[k] = next;
+                              _open.remove(k);
+                              if (nextKey != null) _open.add(nextKey);
+                            });
+                            if (nextKey != null) {
+                              final nk = nextKey;
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                final ctx = _itemKeys[nk]?.currentContext;
+                                if (ctx != null) {
+                                  Scrollable.ensureVisible(
+                                    ctx,
+                                    duration: const Duration(milliseconds: 350),
+                                    curve: Curves.easeOutCubic,
+                                    alignment: 0.15,
+                                  );
+                                }
+                              });
+                            }
+                          } else {
+                            HapticFeedback.selectionClick();
+                            setState(() => _counts[k] = next);
+                          }
+                        }
+                      },
+                    ),
                   ),
               ],
             ),
