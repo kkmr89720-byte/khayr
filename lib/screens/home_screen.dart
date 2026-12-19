@@ -600,7 +600,6 @@ class _TabTile extends StatelessWidget {
                     key: const ValueKey('wide'),
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Row(
-                      clipBehavior: Clip.hardEdge,
                       children: [
                         _iconBox(),
                         Expanded(
@@ -623,38 +622,4 @@ class _TabTile extends StatelessWidget {
                             shape: BoxShape.circle,
                             color: Colors.white.withValues(alpha: 0.18),
                             border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.4),
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.north_east_rounded,
-                            color: Colors.white,
-                            size: 16,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                : Column(
-                    key: const ValueKey('compact'),
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(icon, color: Colors.white, size: 24),
-                      const SizedBox(height: 4),
-                      Text(
-                        label,
-                        maxLines: 1,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
-}
+                              color: Colors.white.withValues
