@@ -1,14 +1,9 @@
-name: Build Khayr Ummah App (Android, iOS & Web)
+name: Build Khayr Ummah App (Android & iOS)
 
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
 
 jobs:
   build-android:
@@ -143,8 +138,9 @@ jobs:
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then
-            echo "ERROR: ANDROID_KEYSTORE_BASE64 secret is missing!"
-            exit 1
+            echo "WARNING: signing secrets are missing. Building with the temporary debug key."
+            echo "To update the app over an installed copy, add the 4 ANDROID_* secrets (see README)."
+            exit 0
           fi
           echo "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > android/app/upload-keystore.jks
           printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' "$STORE_PASS" "$KEY_PASS" "$KEY_ALIAS" > android/key.properties
@@ -249,60 +245,3 @@ jobs:
         with:
           name: KhayrUmmah-iOS-IPA
           path: KhayrUmmah-iOS.ipa
-
-  build-web:
-    name: Build Web (GitHub Pages)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: 'stable'
-          cache: true
-
-      - name: Generate web project files
-        run: flutter create . --org org.khayrummah --project-name khayr_ummah_app --platforms=web
-
-      - name: Web icons and page metadata
-        run: |
-          flutter pub get
-          dart run flutter_launcher_icons -f flutter_launcher_icons_web.yaml
-          python3 - << 'PY'
-          import json, re
-          p = "web/index.html"
-          s = open(p, encoding='utf-8').read()
-          s = s.replace("<html>", '<html lang="ar" dir="rtl">', 1)
-          s = s.replace("<title>khayr_ummah_app</title>", "<title>خير أمة</title>")
-          s = s.replace('content="khayr_ummah_app"', 'content="خير أمة"')
-          open(p, "w", encoding='utf-8').write(s)
-          m = "web/manifest.json"
-          d = json.load(open(m, encoding='utf-8'))
-          d["name"] = "جمعية خير أمة"
-          d["short_name"] = "خير أمة"
-          d["lang"] = "ar"
-          d["dir"] = "rtl"
-          d["background_color"] = "#0D2238"
-          d["theme_color"] = "#0D2238"
-          json.dump(d, open(m, "w", encoding='utf-8'), ensure_ascii=False, indent=2)
-          PY
-
-      - name: Build web
-        run: flutter build web --release --no-tree-shake-icons --base-href "/${{ github.event.repository.name }}/"
-
-      - uses: actions/configure-pages@v5
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: build/web
-
-  deploy-web:
-    name: Publish web app
-    needs: build-web
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
