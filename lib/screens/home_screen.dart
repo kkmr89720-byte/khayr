@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/app_state.dart';
@@ -7,7 +8,7 @@ import '../core/ku_glass.dart';
 import '../core/models.dart';
 import 'adhkar_screen.dart';
 import 'admin_screen.dart';
-import 'student_search_screen.dart';
+import 'student_panel.dart';
 import 'teacher_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -20,6 +21,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  int _tab = 0; // 0 = student, 1 = adhkar
 
   void _showNotificationModal() {
     final ann = widget.appState.visibleAnnouncement;
@@ -164,7 +166,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.appState;
-    final pinned = s.pinnedStudents;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textMain = KuPalette.textMain(isDark);
     final textMuted = KuPalette.textMuted(isDark);
@@ -314,416 +315,345 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
-      body: KuBackdrop(
-        child: SafeArea(
-          child: RefreshIndicator(
-            onRefresh: s.refreshAll,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-              children: [
-                // Floating Frosted Glass Header Bar with Stagger 0
-                KuReveal(
-                  stagger: 0,
-                  child: KuGlassCard(
-                    radius: 22,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      children: [
-                        KuSquircleBtn(
-                          icon: Icons.menu_rounded,
-                          tooltip: 'القائمة',
-                          onTap: () => _scaffoldKey.currentState?.openDrawer(),
-                        ),
-                        const SizedBox(width: 10),
-                        KuSway(
-                          active: s.ramadanMode,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: Image.asset(
-                              s.ramadanMode
-                                  ? 'assets/icon_ramadan.png'
-                                  : 'assets/icon.png',
-                              width: 34,
-                              height: 34,
-                            ),
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: KuBackdrop(
+          child: Column(
+            children: [
+              KuTopBar(
+                isDark: s.isDark,
+                unread: s.hasUnreadNotif,
+                onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+                onBell: _showNotificationModal,
+                onToggleDark: s.toggleDark,
+                center: s.ramadanMode
+                    ? KuSway(
+                        active: true,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset(
+                            'assets/icon_ramadan.png',
+                            width: 36,
+                            height: 36,
                           ),
                         ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                s.ramadanMode
-                                    ? 'رمضان مبارك · خير أمة'
-                                    : AppConfig.appName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: textMain,
-                                ),
-                              ),
-                              Text(
-                                AppConfig.appSubtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  color: textMuted,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        KuSquircleBtn(
-                          icon: s.isDark
-                              ? Icons.light_mode_rounded
-                              : Icons.dark_mode_rounded,
-                          tooltip: 'الوضع الليلي',
-                          onTap: s.toggleDark,
-                        ),
-                        const SizedBox(width: 8),
-                        KuSquircleBtn(
-                          icon: Icons.notifications_outlined,
-                          tooltip: 'الإشعارات',
-                          showDot: s.hasUnreadNotif,
-                          onTap: _showNotificationModal,
-                        ),
-                      ],
+                      )
+                    : null,
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: s.refreshAll,
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      18,
+                      16,
+                      28 + MediaQuery.of(context).padding.bottom,
                     ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-
-                // Primary Glossy Glass Action Tiles with Stagger 1
-                KuReveal(
-                  stagger: 1,
-                  child: Row(
                     children: [
-                      Expanded(
-                        child: KuGlassGradientTile(
-                          gradient: KuPalette.studentGradient(),
-                          shadowColor: KuPalette.btnStudentB,
-                          onTap: () => Navigator.push(
-                            context,
-                            kuGlassRoute(
-                              StudentSearchScreen(appState: widget.appState),
-                            ),
-                          ),
-                          child: Column(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.22),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.42),
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.search_rounded,
-                                  color: Colors.white,
-                                  size: 28,
-                                ),
-                              ),
-                              const SizedBox(height: 11),
-                              const Text(
-                                'الطالب',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'بحث ومتابعة السجل',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.88),
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
+                      KuReveal(
+                        stagger: 1,
+                        child: _HomeTabs(
+                          index: _tab,
+                          onChanged: (i) => setState(() => _tab = i),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: KuGlassGradientTile(
-                          gradient: KuPalette.goldGradient,
-                          shadowColor: KuPalette.btnGoldB,
-                          onTap: () => Navigator.push(
-                            context,
-                            kuGlassRoute(const AdhkarScreen()),
-                          ),
-                          child: Column(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.24),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.45),
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.auto_awesome_rounded,
-                                  color: Colors.white,
-                                  size: 28,
-                                ),
-                              ),
-                              const SizedBox(height: 11),
-                              const Text(
-                                'أذكار',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'الصباح والمساء',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.88),
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
+                      const SizedBox(height: 16),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 380),
+                        switchInCurve: KuPalette.easeSnappy,
+                        switchOutCurve: Curves.easeIn,
+                        layoutBuilder: (current, previous) => Stack(
+                          alignment: Alignment.topCenter,
+                          children: [...previous, if (current != null) current],
+                        ),
+                        transitionBuilder: (child, anim) => FadeTransition(
+                          opacity: anim,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.04),
+                              end: Offset.zero,
+                            ).animate(anim),
+                            child: child,
                           ),
                         ),
+                        child: _tab == 0
+                            ? Column(
+                                key: const ValueKey('student'),
+                                children: [
+                                  StudentPanel(appState: s),
+                                  const SizedBox(height: 16),
+                                  KuReveal(
+                                    stagger: 2,
+                                    child: _starsCard(s, textMain, textMuted),
+                                  ),
+                                ],
+                              )
+                            : const AdhkarPanel(key: ValueKey('adhkar')),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 18),
-
-                // Pinned Students Section with Stagger 2
-                if (pinned.isNotEmpty) ...[
-                  KuReveal(
-                    stagger: 2,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Row(
-                        children: [
-                          Text(
-                            'الطلاب المثبتون',
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: textMain,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const KuStatusPill(
-                            text: 'تذكير تلقائي قبل الحلقة بساعة',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  for (int idx = 0; idx < pinned.length; idx++)
-                    KuReveal(
-                      stagger: 3 + idx,
-                      child: _PinnedStudentCard(
-                        student: pinned[idx],
-                        circle: s.findCircle(pinned[idx].circleId),
-                        onTap: () => Navigator.push(
-                          context,
-                          kuGlassRoute(
-                            StudentDetailScreen(
-                              appState: widget.appState,
-                              student: pinned[idx],
-                              circle: s.findCircle(pinned[idx].circleId),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 14),
-                ],
-
-                // Stars of the Month (Frosted Glass Card) with Stagger
-                KuReveal(
-                  stagger: 2 + (pinned.isNotEmpty ? pinned.length + 1 : 0),
-                  child: KuGlassCard(
-                    radius: 24,
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                gradient: KuPalette.studentGradient(),
-                                borderRadius: BorderRadius.circular(999),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: KuPalette.btnStudentB.withValues(
-                                      alpha: 0.32,
-                                    ),
-                                    blurRadius: 12,
-                                    offset: const Offset(0, 4),
-                                  ),
-                                ],
-                              ),
-                              child: const Text(
-                                'نجوم الشهر',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-                        if (s.monthlyStars.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            child: Center(
-                              child: Text(
-                                'لم يتم تعيين نجوم الشهر بعد من قِبل الإدارة.',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: textMuted,
-                                ),
-                              ),
-                            ),
-                          )
-                        else
-                          for (final star in s.monthlyStars)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: const BoxDecoration(
-                                      gradient: KuPalette.goldGradient,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.star_rounded,
-                                      size: 19,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          (star['name'] ?? '').toString(),
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 14,
-                                            color: textMain,
-                                          ),
-                                        ),
-                                        Text(
-                                          (star['circle'] ?? '').toString(),
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            color: textMuted,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+
+  Widget _starsCard(AppState s, Color textMain, Color textMuted) {
+    return KuGlassCard(
+      radius: 24,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  gradient: KuPalette.studentGradient(),
+                  borderRadius: BorderRadius.circular(999),
+                  boxShadow: [
+                    BoxShadow(
+                      color: KuPalette.btnStudentB.withValues(alpha: 0.32),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: const Text(
+                  'نجوم الشهر',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (s.monthlyStars.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Center(
+                child: Text(
+                  'لم يتم تعيين نجوم الشهر بعد من قِبل الإدارة.',
+                  style: TextStyle(fontSize: 13, color: textMuted),
+                ),
+              ),
+            )
+          else
+            for (final star in s.monthlyStars)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: const BoxDecoration(
+                        gradient: KuPalette.goldGradient,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.star_rounded,
+                        size: 19,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            (star['name'] ?? '').toString(),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                              color: textMain,
+                            ),
+                          ),
+                          Text(
+                            (star['circle'] ?? '').toString(),
+                            style: TextStyle(fontSize: 11.5, color: textMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+        ],
+      ),
+    );
+  }
 }
 
-class _PinnedStudentCard extends StatelessWidget {
-  final StudentModel student;
-  final CircleModel? circle;
-  final VoidCallback onTap;
-
-  const _PinnedStudentCard({
-    required this.student,
-    required this.circle,
-    required this.onTap,
-  });
+/// Two tiles; the selected one grows and the other collapses.
+class _HomeTabs extends StatelessWidget {
+  final int index;
+  final ValueChanged<int> onChanged;
+  const _HomeTabs({required this.index, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
-    final isFemale = circle?.isFemale ?? false;
-    final accent = isFemale ? KuPalette.btnRoseB : KuPalette.btnStudentB;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return LayoutBuilder(
+      builder: (context, c) {
+        const gap = 12.0;
+        final total = c.maxWidth - gap;
+        final big = total * 0.64;
+        final small = total - big;
+        return Row(
+          children: [
+            _TabTile(
+              width: index == 0 ? big : small,
+              selected: index == 0,
+              gradient: KuPalette.studentGradient(),
+              shadow: KuPalette.btnStudentB,
+              icon: Icons.search_rounded,
+              label: 'الطالب',
+              onTap: () => onChanged(0),
+            ),
+            const SizedBox(width: gap),
+            _TabTile(
+              width: index == 1 ? big : small,
+              selected: index == 1,
+              gradient: KuPalette.goldGradient,
+              shadow: KuPalette.btnGoldB,
+              icon: Icons.auto_awesome_rounded,
+              label: 'أذكار',
+              onTap: () => onChanged(1),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
 
-    return KuGlassCard(
-      radius: 20,
-      margin: const EdgeInsets.only(bottom: 9),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      onTap: onTap,
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              gradient: KuPalette.studentGradient(isFemale: isFemale),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: const Icon(Icons.person_rounded, color: Colors.white),
+class _TabTile extends StatelessWidget {
+  final double width;
+  final bool selected;
+  final LinearGradient gradient;
+  final Color shadow;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _TabTile({
+    required this.width,
+    required this.selected,
+    required this.gradient,
+    required this.shadow,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  Widget _iconBox() => Container(
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.22),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.42)),
+    ),
+    child: Icon(icon, color: Colors.white, size: 22),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 460),
+      curve: KuPalette.easeSnappy,
+      width: width,
+      height: 80,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        gradient: gradient,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
+        boxShadow: [
+          BoxShadow(
+            color: shadow.withValues(alpha: selected ? 0.38 : 0.2),
+            blurRadius: selected ? 18 : 10,
+            offset: const Offset(0, 6),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  student.name,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14.5,
-                    color: KuPalette.textMain(isDark),
-                  ),
-                ),
-                Text(
-                  circle?.name ?? '',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: KuPalette.textMuted(isDark),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          KuStatusPill(text: '${student.attendancePercent}%', accent: accent),
         ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 280),
+            child: selected
+                ? Padding(
+                    key: const ValueKey('wide'),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      clipBehavior: Clip.hardEdge,
+                      children: [
+                        _iconBox(),
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.18),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.4),
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.north_east_rounded,
+                            color: Colors.white,
+                            size: 16,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : Column(
+                    key: const ValueKey('compact'),
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(icon, color: Colors.white, size: 24),
+                      const SizedBox(height: 4),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
       ),
     );
   }
