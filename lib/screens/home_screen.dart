@@ -1,5 +1,5 @@
+import 'dart:async';
 import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -7,6 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/app_state.dart';
 import '../core/config.dart';
 import '../core/ku_glass.dart';
+import '../core/ku_widgets.dart';
+import '../core/prayer_times.dart';
 import 'adhkar_screen.dart';
 import 'admin_screen.dart';
 import 'student_panel.dart';
@@ -23,6 +25,26 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _tab = -1; // -1 = resting (both equal), 0 = student, 1 = adhkar
+  Timer? _prayerTimer;
+  late DamascusPrayerResult _prayers;
+
+  @override
+  void initState() {
+    super.initState();
+    _prayers = DamascusPrayerTimes.calculate(DateTime.now());
+    // Lightweight 1-minute refresh (zero battery impact on Android 9+)
+    _prayerTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) {
+        setState(() => _prayers = DamascusPrayerTimes.calculate(DateTime.now()));
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _prayerTimer?.cancel();
+    super.dispose();
+  }
 
   void _showNotificationModal() {
     final ann = widget.appState.visibleAnnouncement;
@@ -323,88 +345,100 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Column(
                 children: [
-                  KuTopBar(
-                    isDark: s.isDark,
-                    unread: s.hasUnreadNotif,
-                    onMenu: () => _scaffoldKey.currentState?.openDrawer(),
-                    onBell: _showNotificationModal,
-                    onToggleDark: s.toggleDark,
-                    center: s.ramadanMode
-                        ? KuSway(
-                            active: true,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Image.asset(
-                                'assets/icon_ramadan.png',
-                                width: 36,
-                                height: 36,
-                              ),
-                            ),
-                          )
-                        : null,
-                  ),
-                  Expanded(
+              KuTopBar(
+                isDark: s.isDark,
+                unread: s.hasUnreadNotif,
+                onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+                onBell: _showNotificationModal,
+                onToggleDark: s.toggleDark,
+                center: s.ramadanMode
+                    ? KuSway(
+                        active: true,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset(
+                            'assets/icon_ramadan.png',
+                            width: 36,
+                            height: 36,
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
+              // Collapsible Damascus prayer times panel (visible ONLY on home resting state)
+              AnimatedSize(
+                duration: const Duration(milliseconds: 340),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: _tab == -1
+                    ? _DamascusPrayerBanner(
+                        prayers: _prayers,
+                        isDark: s.isDark,
+                        ramadan: s.ramadanMode,
+                      )
+                    : const SizedBox(width: double.infinity, height: 0),
+              ),
+              Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 740),
                     child: RefreshIndicator(
                       onRefresh: s.refreshAll,
                       child: ListView(
-                        padding: EdgeInsets.fromLTRB(
-                          16,
-                          18,
-                          16,
-                          28 + MediaQuery.of(context).padding.bottom,
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      18,
+                      16,
+                      28 + MediaQuery.of(context).padding.bottom,
+                    ),
+                    children: [
+                      KuReveal(
+                        stagger: 1,
+                        child: _HomeTabs(
+                          index: _tab,
+                          onChanged: (i) => setState(() => _tab = (_tab == i ? -1 : i)),
                         ),
-                        children: [
-                          KuReveal(
-                            stagger: 1,
-                            child: _HomeTabs(
-                              index: _tab,
-                              onChanged: (i) =>
-                                  setState(() => _tab = (_tab == i ? -1 : i)),
-                            ),
+                      ),
+                      const SizedBox(height: 16),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 380),
+                        switchInCurve: KuPalette.easeSnappy,
+                        switchOutCurve: Curves.easeIn,
+                        layoutBuilder: (current, previous) => Stack(
+                          alignment: Alignment.topCenter,
+                          children: [...previous, if (current != null) current],
+                        ),
+                        transitionBuilder: (child, anim) => FadeTransition(
+                          opacity: anim,
+                          child: SlideTransition(
+                            position: Tween<Offset>(
+                              begin: const Offset(0, 0.04),
+                              end: Offset.zero,
+                            ).animate(anim),
+                            child: child,
                           ),
-                          const SizedBox(height: 16),
-                          AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 380),
-                            switchInCurve: KuPalette.easeSnappy,
-                            switchOutCurve: Curves.easeIn,
-                            layoutBuilder: (current, previous) => Stack(
-                              alignment: Alignment.topCenter,
-                              children: [
-                                ...previous,
-                                if (current != null) current,
-                              ],
-                            ),
-                            transitionBuilder: (child, anim) => FadeTransition(
-                              opacity: anim,
-                              child: SlideTransition(
-                                position: Tween<Offset>(
-                                  begin: const Offset(0, 0.04),
-                                  end: Offset.zero,
-                                ).animate(anim),
-                                child: child,
-                              ),
-                            ),
-                            child: _tab == -1
-                                ? KuReveal(
-                                    key: const ValueKey('stars'),
-                                    stagger: 2,
-                                    child: _starsCard(s, textMain, textMuted),
+                        ),
+                        child: _tab == -1
+                            ? KuReveal(
+                                key: const ValueKey('stars'),
+                                stagger: 2,
+                                child: _starsCard(s, textMain, textMuted),
+                              )
+                            : (_tab == 0
+                                ? StudentPanel(
+                                    key: const ValueKey('student'),
+                                    appState: s,
                                   )
-                                : (_tab == 0
-                                      ? StudentPanel(
-                                          key: const ValueKey('student'),
-                                          appState: s,
-                                        )
-                                      : const AdhkarPanel(
-                                          key: ValueKey('adhkar'),
-                                        )),
-                          ),
-                        ],
+                                : const AdhkarPanel(key: ValueKey('adhkar'))),
+                      ),
+                    ],
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
+            ],
+          ),
               if (s.ramadanMode) const _RamadanLanternsOverlay(),
             ],
           ),
@@ -525,7 +559,7 @@ class _HomeTabs extends StatelessWidget {
         final small = total - big;
         final w0 = index == -1 ? equal : (index == 0 ? big : small);
         final w1 = index == -1 ? equal : (index == 1 ? big : small);
-        final h = index == -1 ? 116.0 : 80.0;
+        final h = index == -1 ? 124.0 : 78.0;
         return Row(
           children: [
             _TabTile(
@@ -546,6 +580,7 @@ class _HomeTabs extends StatelessWidget {
               gradient: KuPalette.goldGradient,
               shadow: KuPalette.btnGoldB,
               icon: Icons.grain_rounded,
+              customIcon: const KuMasbahaIcon(size: 26, color: Colors.white),
               label: 'أذكار',
               onTap: () => onChanged(1),
             ),
@@ -563,6 +598,7 @@ class _TabTile extends StatelessWidget {
   final LinearGradient gradient;
   final Color shadow;
   final IconData icon;
+  final Widget? customIcon;
   final String label;
   final VoidCallback onTap;
 
@@ -573,6 +609,7 @@ class _TabTile extends StatelessWidget {
     required this.gradient,
     required this.shadow,
     required this.icon,
+    this.customIcon,
     required this.label,
     required this.onTap,
   });
@@ -585,7 +622,7 @@ class _TabTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       border: Border.all(color: Colors.white.withValues(alpha: 0.42)),
     ),
-    child: Icon(icon, color: Colors.white, size: 22),
+    child: Center(child: customIcon ?? Icon(icon, color: Colors.white, size: 23)),
   );
 
   @override
@@ -676,6 +713,7 @@ class _TabTile extends StatelessWidget {
     );
   }
 }
+
 
 /// Four gently swaying Ramadan lanterns (2 right, 2 left, staggered heights).
 /// Shown ONLY on the Home Screen when Ramadan mode is enabled.
@@ -833,6 +871,7 @@ class _LanternPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
+
 Widget _socialPlatformBadge(String label, String url) {
   final s = '${label.toLowerCase()} ${url.toLowerCase()}';
   IconData icon = Icons.language_rounded;
@@ -841,42 +880,28 @@ Widget _socialPlatformBadge(String label, String url) {
   if (s.contains('facebook') || s.contains('fb.com') || s.contains('فيس')) {
     icon = Icons.facebook_rounded;
     color = const Color(0xFF1877F2);
-  } else if (s.contains('whatsapp') ||
-      s.contains('wa.me') ||
-      s.contains('واتس')) {
+  } else if (s.contains('whatsapp') || s.contains('wa.me') || s.contains('واتس')) {
     icon = Icons.chat_rounded;
     color = const Color(0xFF25D366);
-  } else if (s.contains('instagram') ||
-      s.contains('instagr.am') ||
-      s.contains('انست') ||
-      s.contains('إنست')) {
+  } else if (s.contains('instagram') || s.contains('instagr.am') || s.contains('انست') || s.contains('إنست')) {
     icon = Icons.camera_alt_rounded;
     color = const Color(0xFFE4405F);
-  } else if (s.contains('youtube') ||
-      s.contains('youtu.be') ||
-      s.contains('يوتيوب')) {
+  } else if (s.contains('youtube') || s.contains('youtu.be') || s.contains('يوتيوب')) {
     icon = Icons.play_circle_fill_rounded;
     color = const Color(0xFFFF0000);
-  } else if (s.contains('telegram') ||
-      s.contains('t.me') ||
-      s.contains('تيل')) {
+  } else if (s.contains('telegram') || s.contains('t.me') || s.contains('تيل')) {
     icon = Icons.send_rounded;
     color = const Color(0xFF229ED9);
   } else if (s.contains('tiktok') || s.contains('تيك')) {
     icon = Icons.music_note_rounded;
     color = const Color(0xFF111827);
-  } else if (s.contains('twitter') ||
-      s.contains('x.com') ||
-      s.contains('تويتر')) {
+  } else if (s.contains('twitter') || s.contains('x.com') || s.contains('تويتر')) {
     icon = Icons.alternate_email_rounded;
     color = const Color(0xFF1F2937);
   } else if (s.contains('tel:') || s.contains('هاتف') || s.contains('اتصال')) {
     icon = Icons.phone_rounded;
     color = const Color(0xFF0D9488);
-  } else if (s.contains('mailto:') ||
-      s.contains('بريد') ||
-      s.contains('ايميل') ||
-      s.contains('إيميل')) {
+  } else if (s.contains('mailto:') || s.contains('بريد') || s.contains('ايميل') || s.contains('إيميل')) {
     icon = Icons.email_rounded;
     color = const Color(0xFF475569);
   }
@@ -890,4 +915,164 @@ Widget _socialPlatformBadge(String label, String url) {
     ),
     child: Icon(icon, color: color, size: 18),
   );
+}
+
+
+/// Offline Damascus prayer times banner matching reference 144234.jpg.
+class _DamascusPrayerBanner extends StatelessWidget {
+  final DamascusPrayerResult prayers;
+  final bool isDark;
+  final bool ramadan;
+
+  const _DamascusPrayerBanner({
+    required this.prayers,
+    required this.isDark,
+    required this.ramadan,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final topColor = isDark
+        ? const Color(0xFF0E2436)
+        : (ramadan ? const Color(0xFF284B66) : const Color(0xFF335C78));
+    final botColor = isDark
+        ? const Color(0xFF17364F)
+        : (ramadan ? const Color(0xFF376385) : const Color(0xFF3E6C8C));
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [topColor, botColor],
+        ),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF16324A).withValues(alpha: 0.24),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 700),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.11),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.20),
+                width: 1,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Header row: mosque icon + title on right, countdown pill on left
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.mosque_rounded,
+                      color: Color(0xFFE0B86B),
+                      size: 18,
+                    ),
+                    const SizedBox(width: 6),
+                    const Text(
+                      'أوقات الصلاة – دمشق',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        'القادمة: ${prayers.nextPrayer.name} بعد ${prayers.remainingText}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                // Thin golden progress bar
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: prayers.progress,
+                    minHeight: 4,
+                    backgroundColor: Colors.white.withValues(alpha: 0.20),
+                    valueColor: const AlwaysStoppedAnimation(Color(0xFFE0B86B)),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                // 5 prayer cards
+                Row(
+                  children: List.generate(prayers.entries.length, (i) {
+                    final e = prayers.entries[i];
+                    final isNext = i == prayers.nextIndex;
+                    return Expanded(
+                      child: Container(
+                        margin: EdgeInsets.only(left: i == 4 ? 0 : 6),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: isNext
+                              ? Colors.white
+                              : Colors.white.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              e.name,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: isNext
+                                    ? const Color(0xFF1F3B52)
+                                    : Colors.white.withValues(alpha: 0.90),
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              e.formatted12,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: isNext
+                                    ? const Color(0xFFB38637)
+                                    : Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

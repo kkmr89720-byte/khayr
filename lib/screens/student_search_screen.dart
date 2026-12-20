@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/config.dart';
 import '../core/ku_glass.dart';
+import '../core/ku_widgets.dart';
 import '../core/models.dart';
+import '../core/quran_pages.dart';
 
 class StudentSearchScreen extends StatefulWidget {
   final AppState appState;
@@ -646,89 +648,51 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                     ),
                   ),
 
-                  // Morphing Top Pill Switcher: المتابعة والحفظ | النقاط
+                  // Sliding + Scaling Top Pill Switcher: المتابعة والحفظ | النقاط | الأجزاء
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          flex: _section == 0 ? 7 : 3,
-                          child: GestureDetector(
-                            onTap: () => setState(() => _section = 0),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 240),
-                              height: 46,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: _section == 0 ? cardColor : Colors.white,
-                                borderRadius: BorderRadius.circular(26),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.06),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
-                              ),
-                              child: Text(
-                                'المتابعة والحفظ',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 13.5,
-                                  color: _section == 0
-                                      ? Colors.white
-                                      : const Color(0xFF142938),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          flex: _section == 1 ? 7 : 3,
-                          child: GestureDetector(
-                            onTap: () => setState(() => _section = 1),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 240),
-                              height: 46,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: _section == 1 ? cardColor : Colors.white,
-                                borderRadius: BorderRadius.circular(26),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.06),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
-                              ),
-                              child: Text(
-                                'النقاط',
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 13.5,
-                                  color: _section == 1
-                                      ? Colors.white
-                                      : const Color(0xFF142938),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: KuSlidingTabs(
+                      labels: const ['المتابعة والحفظ', 'النقاط', 'الأجزاء'],
+                      selectedIndex: _section.clamp(0, 2),
+                      activeColor: cardColor,
+                      trackColor: isDark
+                          ? Colors.white.withValues(alpha: 0.10)
+                          : Colors.white.withValues(alpha: 0.88),
+                      inactiveTextColor: isDark
+                          ? Colors.white.withValues(alpha: 0.80)
+                          : const Color(0xFF142938),
+                      height: 48,
+                      fontSize: 13,
+                      onChanged: (i) => setState(() => _section = i),
                     ),
                   ),
 
                   // Body switches between المتابعة والحفظ (143471/143473) and النقاط (143472)
                   Expanded(
-                    child: _section == 1
-                        ? _buildPointsTab(st, cardColor, activePill, isDark)
-                        : _buildFollowUpTab(
-                            st,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 280),
+                      switchInCurve: Curves.easeOutCubic,
+                      transitionBuilder: (child, anim) => FadeTransition(
+                        opacity: anim,
+                        child: ScaleTransition(
+                          scale: Tween<double>(begin: 0.96, end: 1.0).animate(anim),
+                          child: child,
+                        ),
+                      ),
+                      child: _section == 2
+                          ? KeyedSubtree(
+                              key: const ValueKey('juz'),
+                              child: _buildJuzTab(st, cardColor, isDark),
+                            )
+                          : (_section == 1
+                                ? KeyedSubtree(
+                                    key: const ValueKey('pts'),
+                                    child: _buildPointsTab(st, cardColor, activePill, isDark),
+                                  )
+                                : KeyedSubtree(
+                                    key: const ValueKey('follow'),
+                                    child: _buildFollowUpTab(
+                                      st,
                             cardColor,
                             activePill,
                             goldColor,
@@ -737,7 +701,9 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                             hifzList.length,
                             revList.length,
                             tilList.length,
-                          ),
+                                            ),
+                                  )),
+                    ),
                   ),
                 ],
               ),
@@ -749,9 +715,9 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                 right: 0,
                 child: Center(
                   child: GestureDetector(
-                    onTap: () =>
-                        Navigator.of(context)
-                            .popUntil((route) => route.isFirst),
+                    onTap: () => Navigator.of(
+                      context,
+                    ).popUntil((route) => route.isFirst),
                     child: Container(
                       width: 58,
                       height: 58,
@@ -1023,11 +989,20 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                   ),
                   Row(
                     children: [
-                      _LegendDot(color: const Color(0xFF26D07C), label: 'حاضر'),
+                      _LegendDot(
+                        color: const Color(0xFF26D07C),
+                        label: 'حاضر',
+                      ),
                       const SizedBox(width: 8),
-                      _LegendDot(color: const Color(0xFFF59E0B), label: 'بإذن'),
+                      _LegendDot(
+                        color: const Color(0xFFF59E0B),
+                        label: 'بإذن',
+                      ),
                       const SizedBox(width: 8),
-                      _LegendDot(color: const Color(0xFFFF6B81), label: 'غائب'),
+                      _LegendDot(
+                        color: const Color(0xFFFF6B81),
+                        label: 'غائب',
+                      ),
                     ],
                   ),
                 ],
@@ -1063,7 +1038,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                     sym = 'غ';
                   } else {
                     bg = const Color(0xFFE5E9EE);
-                    fg = Colors.white;
+                    fg = const Color(0xFF2B4154);
                     sym = '-';
                   }
                   return GestureDetector(
@@ -1151,8 +1126,10 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
         // Recitation Pill Rows (Matches 143473.jpg)
         for (final r in visibleRecs)
           GestureDetector(
-            onTap: () =>
-                _openDayAchievementModal(r.dayNum, initialType: r.type),
+            onTap: () => _openDayAchievementModal(
+              r.dayNum,
+              initialType: r.type,
+            ),
             child: Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -1386,7 +1363,166 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
       ],
     );
   }
+
+
+  Widget _buildJuzTab(StudentModel st, Color cardColor, bool isDark) {
+    final completed = st.completedJuz.toSet();
+    final totalDone = completed.isNotEmpty ? completed.length : st.juzCount.clamp(0, 30);
+    final isWide = MediaQuery.of(context).size.width >= 680;
+    final cols = isWide ? 6 : 5;
+    const goldTop = Color(0xFFD4AC5B);
+    const goldBot = Color(0xFFB38637);
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        6,
+        16,
+        96 + MediaQuery.of(context).padding.bottom,
+      ),
+      children: [
+        KuSlideUp(
+          index: 0,
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+                colors: [goldTop, goldBot],
+              ),
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                  color: goldBot.withValues(alpha: 0.30),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 30),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'الأجزاء المتمّمة',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        'تُلوَّن الأجزاء باللون الذهبي عند تسجيلها من المعلم',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                KuCountUp(
+                  target: totalDone,
+                  suffix: ' / 30',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        KuSlideUp(
+          index: 1,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.white.withValues(alpha: 0.90),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 0.95,
+              ),
+              itemCount: 30,
+              itemBuilder: (_, idx) {
+                final num = idx + 1;
+                final done = completed.contains(num);
+                return Container(
+                  decoration: BoxDecoration(
+                    gradient: done
+                        ? const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFFE3C06E), Color(0xFFB58632)],
+                          )
+                        : null,
+                    color: done
+                        ? null
+                        : (isDark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : const Color(0xFFEDF1F5)),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: done
+                          ? const Color(0xFFF6DF9F)
+                          : Colors.transparent,
+                      width: 1.2,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '$num',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                          color: done
+                              ? Colors.white
+                              : (isDark ? Colors.white70 : const Color(0xFF2B4154)),
+                        ),
+                      ),
+                      Text(
+                        QuranPages.juzNames[idx].split(' ').first,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: done
+                              ? Colors.white.withValues(alpha: 0.92)
+                              : (isDark ? Colors.white54 : const Color(0xFF647888)),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
+
 
 class _LegendDot extends StatelessWidget {
   final Color color;

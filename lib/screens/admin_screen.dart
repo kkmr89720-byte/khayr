@@ -7,6 +7,7 @@ import '../core/app_state.dart';
 import '../core/config.dart';
 import '../core/ku_glass.dart';
 import '../core/models.dart';
+import '../core/notifications_service.dart';
 
 class AdminScreen extends StatefulWidget {
   final AppState appState;
@@ -233,6 +234,144 @@ class _AdminScreenState extends State<AdminScreen>
             },
           ),
         ),
+        Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.notifications_active_rounded, color: AppConfig.gold),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'تذكير أذكار الصباح والمساء',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('أذكار الصباح', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(
+                    '${s.adhkarMorningHour.toString().padLeft(2, '0')}:${s.adhkarMorningMinute.toString().padLeft(2, '0')}',
+                  ),
+                  value: s.adhkarMorningEnabled,
+                  secondary: TextButton.icon(
+                    icon: const Icon(Icons.schedule_rounded, size: 18),
+                    label: const Text('الوقت'),
+                    onPressed: () async {
+                      final picked = await showTimePicker(
+                        context: context,
+                        initialTime: TimeOfDay(
+                          hour: s.adhkarMorningHour,
+                          minute: s.adhkarMorningMinute,
+                        ),
+                      );
+                      if (picked != null) {
+                        s.adhkarMorningHour = picked.hour;
+                        s.adhkarMorningMinute = picked.minute;
+                        await s.saveMetaAsAdmin();
+                        await NotificationsService.syncAdhkarReminders(
+                          morningEnabled: s.adhkarMorningEnabled,
+                          morningHour: s.adhkarMorningHour,
+                          morningMinute: s.adhkarMorningMinute,
+                          eveningEnabled: s.adhkarEveningEnabled,
+                          eveningHour: s.adhkarEveningHour,
+                          eveningMinute: s.adhkarEveningMinute,
+                        );
+                        if (mounted) setState(() {});
+                      }
+                    },
+                  ),
+                  onChanged: (v) async {
+                    s.adhkarMorningEnabled = v;
+                    await s.saveMetaAsAdmin();
+                    await NotificationsService.syncAdhkarReminders(
+                      morningEnabled: s.adhkarMorningEnabled,
+                      morningHour: s.adhkarMorningHour,
+                      morningMinute: s.adhkarMorningMinute,
+                      eveningEnabled: s.adhkarEveningEnabled,
+                      eveningHour: s.adhkarEveningHour,
+                      eveningMinute: s.adhkarEveningMinute,
+                    );
+                    if (mounted) setState(() {});
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('أذكار المساء', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(
+                    '${s.adhkarEveningHour.toString().padLeft(2, '0')}:${s.adhkarEveningMinute.toString().padLeft(2, '0')}',
+                  ),
+                  value: s.adhkarEveningEnabled,
+                  secondary: TextButton.icon(
+                    icon: const Icon(Icons.schedule_rounded, size: 18),
+                    label: const Text('الوقت'),
+                    onPressed: () async {
+                      final picked = await showTimePicker(
+                        context: context,
+                        initialTime: TimeOfDay(
+                          hour: s.adhkarEveningHour,
+                          minute: s.adhkarEveningMinute,
+                        ),
+                      );
+                      if (picked != null) {
+                        s.adhkarEveningHour = picked.hour;
+                        s.adhkarEveningMinute = picked.minute;
+                        await s.saveMetaAsAdmin();
+                        await NotificationsService.syncAdhkarReminders(
+                          morningEnabled: s.adhkarMorningEnabled,
+                          morningHour: s.adhkarMorningHour,
+                          morningMinute: s.adhkarMorningMinute,
+                          eveningEnabled: s.adhkarEveningEnabled,
+                          eveningHour: s.adhkarEveningHour,
+                          eveningMinute: s.adhkarEveningMinute,
+                        );
+                        if (mounted) setState(() {});
+                      }
+                    },
+                  ),
+                  onChanged: (v) async {
+                    s.adhkarEveningEnabled = v;
+                    await s.saveMetaAsAdmin();
+                    await NotificationsService.syncAdhkarReminders(
+                      morningEnabled: s.adhkarMorningEnabled,
+                      morningHour: s.adhkarMorningHour,
+                      morningMinute: s.adhkarMorningMinute,
+                      eveningEnabled: s.adhkarEveningEnabled,
+                      eveningHour: s.adhkarEveningHour,
+                      eveningMinute: s.adhkarEveningMinute,
+                    );
+                    if (mounted) setState(() {});
+                  },
+                ),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.notification_add_rounded, size: 18),
+                    label: const Text('تجربة الإشعار خلال 10 ثوانٍ (للإدارة فقط)'),
+                    onPressed: () async {
+                      await NotificationsService.scheduleTestNotification10s();
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('تمت جدولة إشعار تجريبي — سيصل خلال 10 ثوانٍ'),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
         FilledButton.icon(
           onPressed: _createCircle,
           icon: const Icon(Icons.add),
@@ -248,7 +387,7 @@ class _AdminScreenState extends State<AdminScreen>
                     ? AppConfig.femaleRose
                     : AppConfig.primaryBlue,
                 child: Icon(
-                  c.isFemale ? Icons.female : Icons.male,
+                  Icons.menu_book_rounded,
                   color: Colors.white,
                 ),
               ),
@@ -279,34 +418,32 @@ class _AdminScreenState extends State<AdminScreen>
                   ),
                   IconButton(
                     icon: const Icon(Icons.delete_outline, color: Colors.red),
-                    onPressed: () async {
-                      final ok = await showDialog<bool>(
-                        context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: const Text('حذف الحلقة'),
-                          content: Text(
-                            'هل تريد حذف حلقة "${c.name}" نهائياً؟',
-                          ),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(ctx, false),
-                              child: const Text('إلغاء'),
-                            ),
-                            FilledButton(
-                              onPressed: () => Navigator.pop(ctx, true),
-                              child: const Text('حذف'),
-                            ),
-                          ],
+                onPressed: () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('حذف الحلقة'),
+                      content: Text('هل تريد حذف حلقة "${c.name}" نهائياً؟'),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('إلغاء'),
                         ),
-                      );
-                      if (ok == true) {
-                        if (!await s.deleteCircleAdmin(c.id)) {
-                          _toast('تعذر الحذف، تحقق من الإنترنت');
-                        }
-                        if (mounted) setState(() {});
-                      }
-                    },
-                  ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('حذف'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (ok == true) {
+                    if (!await s.deleteCircleAdmin(c.id)) {
+                      _toast('تعذر الحذف، تحقق من الإنترنت');
+                    }
+                    if (mounted) setState(() {});
+                  }
+                },
+              ),
                 ],
               ),
             ),
@@ -314,6 +451,7 @@ class _AdminScreenState extends State<AdminScreen>
       ],
     );
   }
+
 
   Future<void> _renameCircleDialog(AppState s, CircleModel c) async {
     final ctrl = TextEditingController(text: c.name);
@@ -349,10 +487,7 @@ class _AdminScreenState extends State<AdminScreen>
     }
   }
 
-  Future<void> _transferStudentDialog(
-    AppState s,
-    CircleModel fromCircle,
-  ) async {
+  Future<void> _transferStudentDialog(AppState s, CircleModel fromCircle) async {
     if (fromCircle.students.isEmpty) {
       _toast('لا يوجد طلاب في هذه الحلقة للنقل');
       return;
@@ -369,9 +504,7 @@ class _AdminScreenState extends State<AdminScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           title: const Text('نقل طالب إلى حلقة أخرى'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -381,9 +514,10 @@ class _AdminScreenState extends State<AdminScreen>
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'اختر الطالب'),
                 items: fromCircle.students
-                    .map(
-                      (st) => DropdownMenuItem(value: st, child: Text(st.name)),
-                    )
+                    .map((st) => DropdownMenuItem(
+                          value: st,
+                          child: Text(st.name),
+                        ))
                     .toList(),
                 onChanged: (v) {
                   if (v != null) setD(() => selectedStudent = v);
@@ -395,9 +529,10 @@ class _AdminScreenState extends State<AdminScreen>
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'الحلقة الجديدة'),
                 items: others
-                    .map(
-                      (tc) => DropdownMenuItem(value: tc, child: Text(tc.name)),
-                    )
+                    .map((tc) => DropdownMenuItem(
+                          value: tc,
+                          child: Text(tc.name),
+                        ))
                     .toList(),
                 onChanged: (v) {
                   if (v != null) setD(() => targetCircle = v);
@@ -428,6 +563,7 @@ class _AdminScreenState extends State<AdminScreen>
       _toast('تم نقل «${selectedStudent.name}» إلى «${targetCircle.name}»');
     }
   }
+
 
   Future<void> _manageCircleStudentsDialog(AppState s, CircleModel c) async {
     await showDialog<void>(
@@ -1188,10 +1324,8 @@ class _AdminScreenState extends State<AdminScreen>
               padding: const EdgeInsets.only(bottom: 8),
               child: KuGlassCard(
                 radius: 18,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 child: Row(
                   children: [
                     Expanded(
@@ -1225,11 +1359,11 @@ class _AdminScreenState extends State<AdminScreen>
                       onPressed: _ptBusy
                           ? null
                           : () => _adjustPoints(
-                              s,
-                              entry.key,
-                              entry.value,
-                              safeAmt,
-                            ),
+                                s,
+                                entry.key,
+                                entry.value,
+                                safeAmt,
+                              ),
                       icon: const Icon(Icons.add_rounded, color: Colors.white),
                       tooltip: 'إضافة +$safeAmt',
                     ),
@@ -1241,15 +1375,13 @@ class _AdminScreenState extends State<AdminScreen>
                       onPressed: _ptBusy
                           ? null
                           : () => _adjustPoints(
-                              s,
-                              entry.key,
-                              entry.value,
-                              -safeAmt,
-                            ),
-                      icon: const Icon(
-                        Icons.remove_rounded,
-                        color: Colors.white,
-                      ),
+                                s,
+                                entry.key,
+                                entry.value,
+                                -safeAmt,
+                              ),
+                      icon:
+                          const Icon(Icons.remove_rounded, color: Colors.white),
                       tooltip: 'خصم -$safeAmt',
                     ),
                   ],
@@ -1392,7 +1524,7 @@ class _AdminScreenState extends State<AdminScreen>
                         ? AppConfig.femaleRose
                         : KuPalette.btnStudentB,
                     child: Icon(
-                      c.isFemale ? Icons.female : Icons.male,
+                      Icons.menu_book_rounded,
                       color: Colors.white,
                     ),
                   ),
@@ -1697,4 +1829,5 @@ class _ScheduleCardState extends State<_ScheduleCard> {
       ),
     );
   }
+
 }

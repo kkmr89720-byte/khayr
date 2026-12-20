@@ -227,7 +227,9 @@ class _StudentPanelState extends State<StudentPanel> {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: Text(
-                      searching ? (_loading ? '' : 'لا توجد نتائج مطابقة') : 'اضغط على زر البحث بالأعلى للبحث باسم الطالب وعرض سجله وتثبيته',
+                      searching
+                          ? (_loading ? '' : 'لا توجد نتائج مطابقة')
+                          : 'اضغط على زر البحث بالأعلى للبحث باسم الطالب وعرض سجله وتثبيته',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 12.5, color: textMuted),
                     ),

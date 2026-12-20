@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/ku_glass.dart';
+import '../core/ku_widgets.dart';
 import '../data/static_data.dart';
+import 'tasbeeh_screen.dart';
 
 /// Standalone page (kept for direct navigation).
 class AdhkarScreen extends StatelessWidget {
@@ -103,31 +105,73 @@ class _AdhkarPanelState extends State<AdhkarPanel> {
             ),
           ),
           const SizedBox(height: 10),
-          KuGlassGradientTile(
-            gradient: KuPalette.roseGradient,
-            shadowColor: KuPalette.btnRoseB,
-            radius: 18,
-            padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
-            onTap: () => setState(() {
-              for (final e in items) {
-                _counts.remove(e.key);
-              }
-            }),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.refresh_rounded, color: Colors.white, size: 18),
-                SizedBox(width: 8),
-                Text(
-                  'تصفير جميع الأذكار',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
+          Row(
+            children: [
+              Expanded(
+                child: KuGlassGradientTile(
+                  gradient: KuPalette.roseGradient,
+                  shadowColor: KuPalette.btnRoseB,
+                  radius: 18,
+                  padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+                  onTap: () => setState(() {
+                    for (final e in items) {
+                      _counts.remove(e.key);
+                    }
+                  }),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.refresh_rounded, color: Colors.white, size: 17),
+                      SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'تصفير الكل',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: KuGlassGradientTile(
+                  gradient: KuPalette.goldGradient,
+                  shadowColor: KuPalette.btnGoldB,
+                  radius: 18,
+                  padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 10),
+                  onTap: () => Navigator.push(
+                    context,
+                    kuGlassRoute(TasbeehScreen(isDark: isDark)),
+                  ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      KuMasbahaIcon(size: 18, color: Colors.white),
+                      SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'المسبحة الإلكترونية',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           AnimatedSwitcher(
@@ -178,8 +222,7 @@ class _AdhkarPanelState extends State<AdhkarPanel> {
                             String? nextKey;
                             for (int j = i + 1; j < items.length; j++) {
                               final jk = items[j].key;
-                              final jt =
-                                  (items[j].value['target'] as int?) ?? 1;
+                              final jt = (items[j].value['target'] as int?) ?? 1;
                               if ((_counts[jk] ?? 0) < jt) {
                                 nextKey = jk;
                                 break;

@@ -1,11 +1,11 @@
 import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
 import '../core/config.dart';
 import '../core/ku_glass.dart';
 import '../core/models.dart';
+import '../core/quran_pages.dart';
 import '../data/static_data.dart';
 
 class TeacherScreen extends StatefulWidget {
@@ -126,7 +126,9 @@ class _TeacherScreenState extends State<TeacherScreen> {
           textDirection: TextDirection.rtl,
           decoration: InputDecoration(
             labelText: 'اسم الطالب الكامل',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
           ),
         ),
         actions: [
@@ -237,7 +239,9 @@ class _TeacherScreenState extends State<TeacherScreen> {
           textDirection: TextDirection.rtl,
           decoration: InputDecoration(
             labelText: 'الاسم الجديد',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
           ),
         ),
         actions: [
@@ -302,7 +306,9 @@ class _TeacherScreenState extends State<TeacherScreen> {
           obscureText: true,
           decoration: InputDecoration(
             labelText: 'كلمة مرور الحلقة',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
           ),
         ),
         actions: [
@@ -678,8 +684,9 @@ class _TeacherScreenState extends State<TeacherScreen> {
                                     ),
                                     decoration: BoxDecoration(
                                       color: isDark
-                                          ? const Color(0xFF1A2D3D)
-                                                .withValues(alpha: 0.88)
+                                          ? const Color(
+                                              0xFF1A2D3D,
+                                            ).withValues(alpha: 0.88)
                                           : Colors.white.withValues(
                                               alpha: 0.88,
                                             ),
@@ -1045,7 +1052,9 @@ class _StudentPillRow extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
-                        color: isDark ? Colors.white : const Color(0xFF142938),
+                        color: isDark
+                            ? Colors.white
+                            : const Color(0xFF142938),
                       ),
                     ),
                   ),
@@ -1137,9 +1146,9 @@ class _TeacherStudentDetailScreenState
       }
     });
     widget.onAutoSave();
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('تم حذف اليوم $removedDay بنجاح')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('تم حذف اليوم $removedDay بنجاح')),
+    );
   }
 
   void _cycleAtt(int idx) {
@@ -1189,7 +1198,9 @@ class _TeacherStudentDetailScreenState
           decoration: InputDecoration(
             labelText: 'اسم الوسام',
             hintText: 'مثال: حافظ جزء عمّ',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
           ),
         ),
         actions: [
@@ -1550,6 +1561,24 @@ class _TeacherStudentDetailScreenState
     final pagesCtrl = TextEditingController(text: existing?.pages ?? '');
     final noteCtrl = TextEditingController(text: existing?.note ?? '');
 
+    void autoEstimatePages() {
+      if (isJuz) return;
+      final rTxt = (fromCtrl.text.trim().isNotEmpty && toCtrl.text.trim().isNotEmpty)
+          ? '${fromCtrl.text.trim()}-${toCtrl.text.trim()}'
+          : (fromCtrl.text.trim().isNotEmpty ? fromCtrl.text.trim() : toCtrl.text.trim());
+      final est = QuranPages.estimatePages(
+        surahText: surahCtrl.text,
+        rangeText: rTxt,
+      );
+      if (est != null && est > 0) {
+        pagesCtrl.text = QuranPages.formatPages(est);
+      }
+    }
+
+    surahCtrl.addListener(autoEstimatePages);
+    fromCtrl.addListener(autoEstimatePages);
+    toCtrl.addListener(autoEstimatePages);
+
     final primaryBlue = widget.circle.isFemale
         ? const Color(0xFF8C3B52)
         : const Color(0xFF16528A);
@@ -1581,9 +1610,7 @@ class _TeacherStudentDetailScreenState
             }
             if (finalText.isEmpty) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('اختر السورة أو اكتب النطاق أولاً'),
-                ),
+                const SnackBar(content: Text('اختر السورة أو اكتب النطاق أولاً')),
               );
               return;
             }
@@ -1624,9 +1651,7 @@ class _TeacherStudentDetailScreenState
               noteCtrl.clear();
               setModal(() => isJuz = false);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('تمت الإضافة! يمكنك إضافة سورة أخرى'),
-                ),
+                const SnackBar(content: Text('تمت الإضافة! يمكنك إضافة سورة أخرى')),
               );
             }
           }
@@ -1910,43 +1935,45 @@ class _TeacherStudentDetailScreenState
 
                           // 4-segment grades row: ممتاز | جيد جداً | جيد | مقبول
                           Row(
-                            children: ['ممتاز', 'جيد جداً', 'جيد', 'مقبول'].map(
-                              (g) {
-                                final active = grade == g;
-                                return Expanded(
-                                  child: GestureDetector(
-                                    onTap: () => setModal(() => grade = g),
-                                    child: Container(
-                                      margin: const EdgeInsets.symmetric(
-                                        horizontal: 3,
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 9,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: active
-                                            ? primaryBlue
-                                            : Colors.black.withValues(
-                                                alpha: 0.12,
-                                              ),
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                      child: Text(
-                                        g,
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w800,
+                            children: ['ممتاز', 'جيد جداً', 'جيد', 'مقبول']
+                                .map((g) {
+                                  final active = grade == g;
+                                  return Expanded(
+                                    child: GestureDetector(
+                                      onTap: () => setModal(() => grade = g),
+                                      child: Container(
+                                        margin: const EdgeInsets.symmetric(
+                                          horizontal: 3,
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 9,
+                                        ),
+                                        decoration: BoxDecoration(
                                           color: active
-                                              ? Colors.white
-                                              : const Color(0xFF142938),
+                                              ? primaryBlue
+                                              : Colors.black.withValues(
+                                                  alpha: 0.12,
+                                                ),
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          g,
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w800,
+                                            color: active
+                                                ? Colors.white
+                                                : const Color(0xFF142938),
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                );
-                              },
-                            ).toList(),
+                                  );
+                                })
+                                .toList(),
                           ),
                           const SizedBox(height: 12),
 
@@ -2162,16 +2189,27 @@ class _TeacherStudentDetailScreenState
                                           }
                                         },
                                       ),
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                        ),
-                                        child: Text(
-                                          '${st.juzCount} / 30 جزء',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w900,
-                                            fontSize: 13,
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(14),
+                                        onTap: () => _openJuzPickerDialog(st),
+                                        child: Container(
+                                          margin: const EdgeInsets.symmetric(horizontal: 8),
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFD4AC5B).withValues(alpha: 0.28),
+                                            borderRadius: BorderRadius.circular(14),
+                                            border: Border.all(
+                                              color: const Color(0xFFE3C06E),
+                                              width: 1,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            '${st.completedJuz.isNotEmpty ? st.completedJuz.length : st.juzCount} / 30 جزء',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w900,
+                                              fontSize: 13,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -2308,8 +2346,9 @@ class _TeacherStudentDetailScreenState
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
                             color: isDark
-                                ? const Color(0xFF1A2D3D)
-                                      .withValues(alpha: 0.88)
+                                ? const Color(
+                                    0xFF1A2D3D,
+                                  ).withValues(alpha: 0.88)
                                 : Colors.white.withValues(alpha: 0.88),
                             borderRadius: BorderRadius.circular(28),
                             boxShadow: [
@@ -2416,7 +2455,9 @@ class _TeacherStudentDetailScreenState
                                     bg = isDark
                                         ? const Color(0xFF2A3E4E)
                                         : const Color(0xFFE7ECF1);
-                                    fg = isDark ? Colors.white54 : Colors.white;
+                                    fg = isDark
+                                        ? Colors.white54
+                                        : Colors.white;
                                     label = '-';
                                   }
                                   final cell = Container(
@@ -2525,8 +2566,9 @@ class _TeacherStudentDetailScreenState
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
                             color: isDark
-                                ? const Color(0xFF1A2D3D)
-                                      .withValues(alpha: 0.88)
+                                ? const Color(
+                                    0xFF1A2D3D,
+                                  ).withValues(alpha: 0.88)
                                 : Colors.white.withValues(alpha: 0.88),
                             borderRadius: BorderRadius.circular(28),
                             boxShadow: [
@@ -2621,15 +2663,16 @@ class _TeacherStudentDetailScreenState
                 child: Center(
                   child: _draggingDayIdx == null
                       ? GestureDetector(
-                          onTap: () =>
-                              Navigator.of(context)
-                                  .popUntil((route) => route.isFirst),
+                          onTap: () => Navigator.of(
+                            context,
+                          ).popUntil((route) => route.isFirst),
                           child: Container(
                             width: 58,
                             height: 58,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF698699)
-                                  .withValues(alpha: 0.90),
+                              color: const Color(
+                                0xFF698699,
+                              ).withValues(alpha: 0.90),
                               borderRadius: BorderRadius.circular(18),
                               boxShadow: [
                                 BoxShadow(
@@ -2708,7 +2751,118 @@ class _TeacherStudentDetailScreenState
       ),
     );
   }
+
+
+  void _openJuzPickerDialog(StudentModel st) {
+    final selected = st.completedJuz.toSet();
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: Row(
+            children: [
+              const Icon(Icons.auto_awesome_rounded, color: Color(0xFFB58632)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'الأجزاء المتمّمة (${selected.length} / 30)',
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                ),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: 340,
+            child: GridView.builder(
+              shrinkWrap: true,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 5,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 0.95,
+              ),
+              itemCount: 30,
+              itemBuilder: (_, idx) {
+                final num = idx + 1;
+                final done = selected.contains(num);
+                return InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => setDlg(() {
+                    if (done) {
+                      selected.remove(num);
+                    } else {
+                      selected.add(num);
+                    }
+                  }),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: done
+                          ? const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [Color(0xFFE3C06E), Color(0xFFB58632)],
+                            )
+                          : null,
+                      color: done ? null : const Color(0xFFEDF1F5),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: done ? const Color(0xFFF6DF9F) : Colors.transparent,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          '$num',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                            color: done ? Colors.white : const Color(0xFF2B4154),
+                          ),
+                        ),
+                        Text(
+                          QuranPages.juzNames[idx].split(' ').first,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: done ? Colors.white : const Color(0xFF647888),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFB58632),
+              ),
+              onPressed: () {
+                setState(() {
+                  st.completedJuz = selected.toList()..sort();
+                  st.juzCount = st.completedJuz.length;
+                });
+                widget.onAutoSave();
+                Navigator.pop(ctx);
+              },
+              child: const Text('حفظ الأجزاء'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
+
 
 class _SmallCircleBtn extends StatelessWidget {
   final IconData icon;
