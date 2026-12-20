@@ -1,7 +1,7 @@
 name: khayr_ummah_app
 description: تطبيق جمعية خير أمة لتحفيظ القرآن الكريم
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.0+16
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
@@ -39,3 +39,14 @@ flutter:
   assets:
     - assets/icon.png
     - assets/icon_ramadan.png
+  fonts:
+    - family: ThmanyahSans
+      fonts:
+        - asset: assets/fonts/ThmanyahSans-Medium.otf
+          weight: 500
+        - asset: assets/fonts/ThmanyahSans-Medium.otf
+          weight: 600
+        - asset: assets/fonts/ThmanyahSans-Bold.otf
+          weight: 700
+        - asset: assets/fonts/ThmanyahSans-Bold.otf
+          weight: 800
