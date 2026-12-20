@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/app_state.dart';
 import 'core/config.dart';
 import 'core/ku_glass.dart';
+import 'core/notifications_service.dart';
 import 'screens/home_screen.dart';
 
 void main() async {
@@ -13,6 +14,8 @@ void main() async {
   await appState.init();
   runApp(KhayrUmmahApp(appState: appState));
   appState.startSync();
+  // Request notification & exact alarm permissions once on first open (Android 13+/14+ & MagicOS)
+  NotificationsService.requestPermissionOnceOnFirstOpen();
 }
 
 class KhayrUmmahApp extends StatelessWidget {
@@ -37,6 +40,7 @@ class KhayrUmmahApp extends StatelessWidget {
           themeMode: appState.isDark ? ThemeMode.dark : ThemeMode.light,
           theme: ThemeData(
             useMaterial3: true,
+            fontFamily: 'ThmanyahSans',
             brightness: Brightness.light,
             colorScheme: ColorScheme.fromSeed(
               seedColor: KuPalette.btnStudentB,
@@ -47,10 +51,10 @@ class KhayrUmmahApp extends StatelessWidget {
             scaffoldBackgroundColor: KuPalette.bgLightB,
             cardTheme: CardThemeData(
               elevation: 0,
-              color: Colors.white.withValues(alpha: 0.62),
+              color: Colors.white.withValues(alpha: 0.72),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(22),
-                side: BorderSide(color: Colors.white.withValues(alpha: 0.80)),
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.85)),
               ),
             ),
             dialogTheme: DialogThemeData(
@@ -66,6 +70,7 @@ class KhayrUmmahApp extends StatelessWidget {
               scrolledUnderElevation: 0,
               centerTitle: true,
               titleTextStyle: TextStyle(
+                fontFamily: 'ThmanyahSans',
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
                 color: KuPalette.textLight,
@@ -97,6 +102,7 @@ class KhayrUmmahApp extends StatelessWidget {
           ),
           darkTheme: ThemeData(
             useMaterial3: true,
+            fontFamily: 'ThmanyahSans',
             brightness: Brightness.dark,
             colorScheme: ColorScheme.fromSeed(
               seedColor: KuPalette.blobSky,
@@ -129,6 +135,7 @@ class KhayrUmmahApp extends StatelessWidget {
               scrolledUnderElevation: 0,
               centerTitle: true,
               titleTextStyle: TextStyle(
+                fontFamily: 'ThmanyahSans',
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
                 color: KuPalette.textDark,
@@ -158,15 +165,18 @@ class KhayrUmmahApp extends StatelessWidget {
               ),
             ),
           ),
-          // On a wide browser window keep the phone-sized layout.
-          builder: (context, child) => kIsWeb
-              ? Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 520),
-                    child: child,
-                  ),
-                )
-              : child!,
+          // Responsive container: phone keeps full width; tablets center comfortably
+          builder: (context, child) {
+            if (kIsWeb) {
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: child,
+                ),
+              );
+            }
+            return child!;
+          },
           home: HomeScreen(appState: appState),
         );
       },
