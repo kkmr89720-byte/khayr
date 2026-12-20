@@ -183,6 +183,7 @@ class StudentModel {
   int juzCount;
   int points;
   List<String> badges;
+  List<int> completedJuz;
   String activeMonthKey;
   List<String> attGrid;
   List<RecitationEntry> recitations;
@@ -200,6 +201,7 @@ class StudentModel {
     this.juzCount = 0,
     this.points = 0,
     List<String>? badges,
+    List<int>? completedJuz,
     this.activeMonthKey = '',
     List<String>? attGrid,
     List<RecitationEntry>? recitations,
@@ -207,6 +209,7 @@ class StudentModel {
     List<Map<String, dynamic>>? pointsHistory,
     this.pinned = false,
   }) : badges = badges ?? [],
+       completedJuz = completedJuz ?? [],
        attGrid = attGrid ?? List.filled(12, ''),
        recitations = recitations ?? [],
        archives = archives ?? [],
@@ -273,6 +276,13 @@ class StudentModel {
       }
     });
 
+    final completedJuz = (raw['completedJuz'] is List)
+        ? (raw['completedJuz'] as List)
+              .map((e) => int.tryParse(e.toString()) ?? 0)
+              .where((n) => n >= 1 && n <= 30)
+              .toSet()
+              .toList()
+        : <int>[];
     final badges = (raw['badges'] is List)
         ? (raw['badges'] as List).map((e) => e.toString()).toList()
         : <String>[];
@@ -295,6 +305,7 @@ class StudentModel {
       juzCount: ((raw['juzCount'] ?? raw['juz'] ?? 0) as num).toInt(),
       points: ((raw['points'] ?? 0) as num).toInt(),
       badges: badges,
+      completedJuz: completedJuz,
       activeMonthKey: activeKey,
       attGrid: active.attGrid,
       recitations: active.recitations,
@@ -331,6 +342,7 @@ class StudentModel {
       'juzCount': juzCount,
       'points': points,
       'badges': badges,
+      'completedJuz': completedJuz,
       'pointsHistory': pointsHistory,
       'activeMonthKey': ak,
       'months': months,

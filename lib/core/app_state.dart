@@ -6,12 +6,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
 import 'notifications_service.dart';
+import 'ramadan_icon_service.dart';
 import 'supabase_api.dart';
 
 class AppState extends ChangeNotifier {
   static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
   bool isDark = false;
   bool ramadanMode = false;
+  bool adhkarMorningEnabled = true;
+  int adhkarMorningHour = 6;
+  int adhkarMorningMinute = 30;
+  bool adhkarEveningEnabled = true;
+  int adhkarEveningHour = 17;
+  int adhkarEveningMinute = 0;
   bool isLoading = false;
   String syncLabel = 'غير متزامن';
 
@@ -247,6 +254,12 @@ class AppState extends ChangeNotifier {
     final sp = await SharedPreferences.getInstance();
     await sp.setBool('ku_dark', isDark);
     await sp.setBool('ku_ramadan', ramadanMode);
+    await sp.setBool('ku_adh_m_en', adhkarMorningEnabled);
+    await sp.setInt('ku_adh_m_h', adhkarMorningHour);
+    await sp.setInt('ku_adh_m_m', adhkarMorningMinute);
+    await sp.setBool('ku_adh_e_en', adhkarEveningEnabled);
+    await sp.setInt('ku_adh_e_h', adhkarEveningHour);
+    await sp.setInt('ku_adh_e_m', adhkarEveningMinute);
     await sp.setString('ku_seen_notif', lastSeenNotifKey);
     await sp.setInt('ku_admin_fail', adminFailCount);
     await sp.setInt('ku_admin_lock', adminLockUntilMs);
@@ -278,6 +291,14 @@ class AppState extends ChangeNotifier {
         all.values.toList(),
         myCircleIds,
       );
+      await NotificationsService.syncAdhkarReminders(
+        morningEnabled: adhkarMorningEnabled,
+        morningHour: adhkarMorningHour,
+        morningMinute: adhkarMorningMinute,
+        eveningEnabled: adhkarEveningEnabled,
+        eveningHour: adhkarEveningHour,
+        eveningMinute: adhkarEveningMinute,
+      );
     } catch (_) {}
   }
 
@@ -291,6 +312,7 @@ class AppState extends ChangeNotifier {
     ramadanMode = !ramadanMode;
     await _saveLocal();
     notifyListeners();
+    await RamadanIconService.applyRamadanIcon(ramadanMode);
   }
 
   Future<void> markNotifSeen() async {
@@ -357,6 +379,16 @@ class AppState extends ChangeNotifier {
         );
       } else {
         announcement = null;
+      }
+      final ar = meta['adhkarReminders'];
+      if (ar is Map) {
+        adhkarMorningEnabled = ar['morningEnabled'] != false;
+        adhkarMorningHour = ((ar['morningHour'] ?? 6) as num).toInt().clamp(0, 23);
+        adhkarMorningMinute = ((ar['morningMinute'] ?? 30) as num).toInt().clamp(0, 59);
+        adhkarEveningEnabled = ar['eveningEnabled'] != false;
+        adhkarEveningHour = ((ar['eveningHour'] ?? 17) as num).toInt().clamp(0, 23);
+        adhkarEveningMinute = ((ar['eveningMinute'] ?? 0) as num).toInt().clamp(0, 59);
+        _rescheduleReminders();
       }
       syncLabel = 'متزامن';
       notifyListeners();
@@ -645,6 +677,14 @@ class AppState extends ChangeNotifier {
     meta['circleOrder'] = circles.map((c) => c.id).toList();
     meta['contacts'] = socialLinks.map((e) => e.toServerMap()).toList();
     meta['monthlyStars'] = monthlyStars;
+    meta['adhkarReminders'] = {
+      'morningEnabled': adhkarMorningEnabled,
+      'morningHour': adhkarMorningHour,
+      'morningMinute': adhkarMorningMinute,
+      'eveningEnabled': adhkarEveningEnabled,
+      'eveningHour': adhkarEveningHour,
+      'eveningMinute': adhkarEveningMinute,
+    };
     meta['generalAnnouncement'] = announcement?.body ?? '';
     if (announcement != null) {
       meta['announcementObj'] = {
