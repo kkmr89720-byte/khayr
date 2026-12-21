@@ -1,146 +1,69 @@
-name: Build Khayr Ummah App (Android & iOS)
-
+name: Build Khayr Ummah App
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
-
 jobs:
   build-android:
     name: Build Android APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - name: Unzip latest app archive
         run: |
           ZIP=$(ls -1t khayr_ummah_main_*.zip 2>/dev/null | head -n 1)
           if [ -n "$ZIP" ]; then
-            echo "Unzipping $ZIP..."
+            echo "Unzipping $ZIP"
             unzip -o "$ZIP" -d .
-          else
-            echo "No zip archive found, using repository files directly."
           fi
-
       - uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
-
       - uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
+          channel: stable
           cache: true
-
-      - name: Generate native Android project files
-        run: flutter create . --org org.khayrummah --project-name khayr_ummah_app --platforms=android,ios
-
-      - name: Enable core library desugaring for notifications
+      - name: Generate Android project
+        run: flutter create . --org org.khayrummah --project-name khayr_ummah_app --platforms=android
+      - name: Add desugaring and ProGuard rules
         run: |
-          GRADLE="android/app/build.gradle"
-          if [ -f "android/app/build.gradle.kts" ]; then GRADLE="android/app/build.gradle.kts"; fi
-          echo "Using $GRADLE"
-          python3 - << 'PY'
-          import os, re
-          path = "android/app/build.gradle.kts" if os.path.exists("android/app/build.gradle.kts") else "android/app/build.gradle"
-          s = open(path, encoding='utf-8').read()
-          if "isCoreLibraryDesugaringEnabled" not in s and "coreLibraryDesugaringEnabled" not in s:
-              if path.endswith(".kts"):
-                  s = s.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", 1)
-                  s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 21", 1)
-                  s += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
-              else:
-                  s = s.replace("compileOptions {", "compileOptions {\n        coreLibraryDesugaringEnabled true", 1)
-                  s = s.replace("minSdk flutter.minSdkVersion", "minSdk 21", 1)
-                  s += '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n'
-          open(path, "w", encoding="utf-8").write(s)
-          PY
-
-      - name: Force compileSdk 36 on all Android subprojects
-        run: |
-          python3 - << 'PY'
-          import os
-          if os.path.exists("android/build.gradle.kts"):
-              path = "android/build.gradle.kts"
-              snippet = "\n".join([
-                  "",
-                  "subprojects {",
-                  "    val fixSdk: (Project) -> Unit = { p ->",
-                  '        if (p.plugins.hasPlugin("com.android.library")) {',
-                  '            p.extensions.configure<com.android.build.gradle.LibraryExtension>("android") {',
-                  "                compileSdk = 36",
-                  "            }",
-                  "        }",
-                  "    }",
-                  "    if (project.state.executed) {",
-                  "        fixSdk(project)",
-                  "    } else {",
-                  "        project.afterEvaluate { fixSdk(this) }",
-                  "    }",
-                  "}",
-                  "",
-              ])
-          else:
-              path = "android/build.gradle"
-              snippet = "\n".join([
-                  "",
-                  "subprojects {",
-                  "    def fixSdk = { p ->",
-                  '        if (p.plugins.hasPlugin("com.android.library")) {',
-                  "            p.android {",
-                  "                compileSdkVersion 36",
-                  "            }",
-                  "        }",
-                  "    }",
-                  "    if (project.state.executed) {",
-                  "        fixSdk(project)",
-                  "    } else {",
-                  "        project.afterEvaluate { fixSdk(it) }",
-                  "    }",
-                  "}",
-                  "",
-              ])
-          txt = open(path, encoding="utf-8").read()
-          if "fixSdk" not in txt:
-              open(path, "w", encoding="utf-8").write(txt + snippet)
-              print("Patched", path, "with safe compileSdk 36 for subprojects")
-          PY
-
-      - name: Add Android notification permissions to manifest
-        run: |
-          python3 - << 'PY'
-          p = "android/app/src/main/AndroidManifest.xml"
-          s = open(p, encoding='utf-8').read()
-          perms = (
-              '    <uses-permission android:name="android.permission.INTERNET"/>\n'
-              '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n'
-              '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n'
-              '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>\n'
-              '    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>\n'
-          )
-          if "POST_NOTIFICATIONS" not in s:
-              s = s.replace("<application", perms + "    <application", 1)
-          pkg = "com.dexterous.flutterlocalnotifications."
-          receivers = (
-              f'    <receiver android:exported="false" android:name="{pkg}ScheduledNotificationReceiver"/>\n'
-              f'        <receiver android:exported="false" android:name="{pkg}ScheduledNotificationBootReceiver">\n'
-              '            <intent-filter>\n'
-              '                <action android:name="android.intent.action.BOOT_COMPLETED"/>\n'
-              '                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>\n'
-              '                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>\n'
-              '            </intent-filter>\n'
-              '        </receiver>\n'
-          )
-          if "ScheduledNotificationReceiver" not in s:
-              s = s.replace("</application>", receivers + "    </application>", 1)
-          s = s.replace('android:label="khayr_ummah_app"', 'android:label="خير أمة"')
-          open(p, "w", encoding="utf-8").write(s)
-          PY
-
-      - name: Install dependencies & generate official app icons
+          cat << 'PRO' > android/app/proguard-rules.pro
+          -keep class com.dexterous.** { *; }
+          -keep class com.google.gson.** { *; }
+          -keepclassmembers class * {
+            @com.google.gson.annotations.SerializedName <fields>;
+          }
+          PRO
+          for f in android/app/build.gradle.kts android/app/build.gradle; do
+            if [ -f "$f" ]; then
+              if ! grep -q "DesugaringEnabled" "$f"; then
+                if [[ "$f" == *.kts ]]; then
+                  sed -i 's/compileOptions {/compileOptions {\n        isCoreLibraryDesugaringEnabled = true/' "$f"
+                  sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 21/' "$f"
+                  printf '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n' >> "$f"
+                else
+                  sed -i 's/compileOptions {/compileOptions {\n        coreLibraryDesugaringEnabled true/' "$f"
+                  sed -i 's/minSdk flutter.minSdkVersion/minSdk 21/' "$f"
+                  printf '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n' >> "$f"
+                fi
+              fi
+              if ! grep -q "proguard-rules.pro" "$f"; then
+                if [[ "$f" == *.kts ]]; then
+                  sed -i 's/signingConfig = signingConfigs.getByName("debug")/signingConfig = signingConfigs.getByName("debug")\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")/' "$f"
+                else
+                  sed -i 's/signingConfig signingConfigs.debug/signingConfig signingConfigs.debug\n            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"/' "$f"
+                fi
+              fi
+            fi
+          done
+      - name: Install packages & icons
         run: |
           flutter pub get
           dart run flutter_launcher_icons
-
-      - name:
-
+      - name: Build release APK
+        run: flutter build apk --release --no-tree-shake-icons
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KhayrUmmah-Android-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
