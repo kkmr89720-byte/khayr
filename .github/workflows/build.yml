@@ -12,6 +12,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Unzip latest app archive
+        run: |
+          ZIP=$(ls -1t khayr_ummah_main_*.zip 2>/dev/null | head -n 1)
+          if [ -n "$ZIP" ]; then
+            echo "Unzipping $ZIP..."
+            unzip -o "$ZIP" -d .
+          else
+            echo "No zip archive found, using repository files directly."
+          fi
+
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -132,147 +142,5 @@ jobs:
           flutter pub get
           dart run flutter_launcher_icons
 
-      - name: Configure Android release signing
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          STORE_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo "WARNING: signing secrets are missing. Building with the temporary debug key."
-            echo "To update the app over an installed copy, add the 4 ANDROID_* secrets (see README)."
-            exit 0
-          fi
-          echo "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > android/app/upload-keystore.jks
-          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' "$STORE_PASS" "$KEY_PASS" "$KEY_ALIAS" > android/key.properties
-          python3 - << 'PY'
-          import os, sys
-          gp = "android/app/build.gradle.kts" if os.path.exists("android/app/build.gradle.kts") else "android/app/build.gradle"
-          gs = open(gp, encoding="utf-8").read()
-          if gp.endswith(".kts"):
-              if "upload-keystore.jks" not in gs and "key.properties" not in gs:
-                  imports = "import java.util.Properties\nimport java.io.FileInputStream\n\n"
-                  props = (
-                      "val keystoreProperties = Properties()\n"
-                      "val keystorePropertiesFile = rootProject.file(\"key.properties\")\n"
-                      "if (keystorePropertiesFile.exists()) {\n"
-                      "    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n"
-                      "}\n\n"
-                  )
-                  signing = (
-                      "signingConfigs {\n"
-                      "        create(\"release\") {\n"
-                      "            keyAlias = keystoreProperties.getProperty(\"keyAlias\")\n"
-                      "            keyPassword = keystoreProperties.getProperty(\"keyPassword\")\n"
-                      "            storeFile = file(keystoreProperties.getProperty(\"storeFile\"))\n"
-                      "            storePassword = keystoreProperties.getProperty(\"storePassword\")\n"
-                      "        }\n"
-                      "    }\n\n"
-                      "    buildTypes {"
-                  )
-                  # imports first; the properties go after plugins {}, right before android {}
-                  gs = imports + gs
-                  gs = gs.replace("android {", props + "android {", 1)
-                  gs = gs.replace("buildTypes {", signing, 1)
-                  gs = gs.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
-          else:
-              if "upload-keystore.jks" not in gs and "key.properties" not in gs:
-                  sig = (
-                      "def keystoreProperties = new Properties()\n"
-                      "def keystorePropertiesFile = rootProject.file(\"key.properties\")\n"
-                      "if (keystorePropertiesFile.exists()) {\n"
-                      "    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n"
-                      "}\n"
-                  )
-                  gs = sig + gs
-                  gs = gs.replace("buildTypes {", "signingConfigs {\n        release {\n            keyAlias keystoreProperties['keyAlias']\n            keyPassword keystoreProperties['keyPassword']\n            storeFile file(keystoreProperties['storeFile'])\n            storePassword keystoreProperties['storePassword']\n        }\n    }\n    buildTypes {", 1)
-                  gs = gs.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.release")
-          open(gp, "w", encoding="utf-8").write(gs)
-          if "signingConfigs.getByName(\"release\")" not in gs and "signingConfigs.release" not in gs:
-              print("ERROR: release signing was not applied to " + gp)
-              sys.exit(1)
-          print("Configured release signing in", gp)
-          PY
+      - name:
 
-      - name: Add ProGuard rules for notifications in Release APK
-        run: |
-          cat << 'PRO' > android/app/proguard-rules.pro
-          -keep class com.dexterous.** { *; }
-          -keep class com.google.gson.** { *; }
-          -keepclassmembers class * {
-            @com.google.gson.annotations.SerializedName <fields>;
-          }
-          PRO
-          python3 - << 'PY'
-          import os
-          for gp in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
-              if os.path.exists(gp):
-                  txt = open(gp, encoding="utf-8").read()
-                  if "proguard-rules.pro" not in txt:
-                      if gp.endswith(".kts"):
-                          txt = txt.replace(
-                              'signingConfig = signingConfigs.getByName("release")',
-                              'signingConfig = signingConfigs.getByName("release")\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")'
-                          )
-                      else:
-                          txt = txt.replace(
-                              'signingConfig signingConfigs.release',
-                              'signingConfig signingConfigs.release\n            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"'
-                          )
-                      open(gp, "w", encoding="utf-8").write(txt)
-                  print("ProGuard configured in", gp)
-          PY
-
-      - name: Build release APK
-        run: flutter build apk --release --no-tree-shake-icons
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: KhayrUmmah-Android-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
-
-  build-ios:
-    name: Build iOS IPA (Unsigned)
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: 'stable'
-          cache: true
-
-      - name: Generate native iOS project files
-        run: flutter create . --org org.khayrummah --project-name khayr_ummah_app --platforms=android,ios
-
-      - name: Update iOS display name
-        run: |
-          python3 - << 'PY'
-          p = "ios/Runner/Info.plist"
-          s = open(p, encoding='utf-8').read()
-          s = s.replace("<string>Khayr Ummah App</string>", "<string>خير أمة</string>")
-          s = s.replace("<string>khayr_ummah_app</string>", "<string>خير أمة</string>")
-          open(p, "w", encoding="utf-8").write(s)
-          PY
-
-      - name: Install dependencies & generate official app icons
-        run: |
-          flutter pub get
-          dart run flutter_launcher_icons
-
-      - name: Build unsigned iOS app
-        run: flutter build ios --release --no-codesign --no-tree-shake-icons
-
-      - name: Package IPA
-        run: |
-          mkdir -p Payload
-          cp -r build/ios/iphoneos/Runner.app Payload/
-          zip -r KhayrUmmah-iOS.ipa Payload
-
-      - name: Upload IPA artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: KhayrUmmah-iOS-IPA
-          path: KhayrUmmah-iOS.ipa
