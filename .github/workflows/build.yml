@@ -4,11 +4,6 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
-    inputs:
-      build_ios:
-        description: 'Also build the iOS app (uses 10x more free minutes)'
-        type: boolean
-        default: false
 
 jobs:
   build-android:
@@ -200,6 +195,35 @@ jobs:
           print("Configured release signing in", gp)
           PY
 
+      - name: Add ProGuard rules for notifications in Release APK
+        run: |
+          cat << 'PRO' > android/app/proguard-rules.pro
+          -keep class com.dexterous.** { *; }
+          -keep class com.google.gson.** { *; }
+          -keepclassmembers class * {
+            @com.google.gson.annotations.SerializedName <fields>;
+          }
+          PRO
+          python3 - << 'PY'
+          import os
+          for gp in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
+              if os.path.exists(gp):
+                  txt = open(gp, encoding="utf-8").read()
+                  if "proguard-rules.pro" not in txt:
+                      if gp.endswith(".kts"):
+                          txt = txt.replace(
+                              'signingConfig = signingConfigs.getByName("release")',
+                              'signingConfig = signingConfigs.getByName("release")\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")'
+                          )
+                      else:
+                          txt = txt.replace(
+                              'signingConfig signingConfigs.release',
+                              'signingConfig signingConfigs.release\n            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"'
+                          )
+                      open(gp, "w", encoding="utf-8").write(txt)
+                  print("ProGuard configured in", gp)
+          PY
+
       - name: Build release APK
         run: flutter build apk --release --no-tree-shake-icons
 
@@ -210,7 +234,6 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
 
   build-ios:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_ios }}
     name: Build iOS IPA (Unsigned)
     runs-on: macos-latest
     steps:
