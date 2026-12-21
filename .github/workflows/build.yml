@@ -24,8 +24,8 @@ jobs:
         with:
           channel: stable
           cache: true
-      - name: Generate Android project
-        run: flutter create . --org org.khayrummah --project-name khayr_ummah_app --platforms=android
+      - name: Generate Android and iOS folders
+        run: flutter create . --org org.khayrummah --project-name khayr_ummah_app --platforms=android,ios
       - name: Add desugaring and ProGuard rules
         run: |
           cat << 'PRO' > android/app/proguard-rules.pro
@@ -45,25 +45,4 @@ jobs:
                 else
                   sed -i 's/compileOptions {/compileOptions {\n        coreLibraryDesugaringEnabled true/' "$f"
                   sed -i 's/minSdk flutter.minSdkVersion/minSdk 21/' "$f"
-                  printf '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n' >> "$f"
-                fi
-              fi
-              if ! grep -q "proguard-rules.pro" "$f"; then
-                if [[ "$f" == *.kts ]]; then
-                  sed -i 's/signingConfig = signingConfigs.getByName("debug")/signingConfig = signingConfigs.getByName("debug")\n            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")/' "$f"
-                else
-                  sed -i 's/signingConfig signingConfigs.debug/signingConfig signingConfigs.debug\n            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"/' "$f"
-                fi
-              fi
-            fi
-          done
-      - name: Install packages & icons
-        run: |
-          flutter pub get
-          dart run flutter_launcher_icons
-      - name: Build release APK
-        run: flutter build apk --release --no-tree-shake-icons
-      - uses: actions/upload-artifact@v4
-        with:
-          name: KhayrUmmah-Android-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
+                  printf '\ndependencies {\n    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"\n}\n
