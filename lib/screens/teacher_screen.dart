@@ -1552,6 +1552,10 @@ class _TeacherStudentDetailScreenState
     String type = existing?.type ?? 'حفظ';
     String grade = existing?.grade ?? 'ممتاز';
     bool isJuz = existing?.isJuz ?? false;
+    int selectedJuz = 30;
+    bool isMultiSurah = false;
+    String fromSurahName = '';
+    String toSurahName = '';
 
     final surahCtrl = TextEditingController(
       text: existing != null ? existing.surah : '',
@@ -1580,8 +1584,8 @@ class _TeacherStudentDetailScreenState
     toCtrl.addListener(autoEstimatePages);
 
     final primaryBlue = widget.circle.isFemale
-        ? const Color(0xFF8C3B52)
-        : const Color(0xFF16528A);
+        ? KuGlass.femaleRose
+        : KuGlass.slateHeader;
 
     showDialog(
       context: context,
@@ -1620,7 +1624,7 @@ class _TeacherStudentDetailScreenState
                 existing.surah = finalText;
                 existing.type = type;
                 existing.grade = grade;
-                existing.pages = isJuz ? 'جزء كامل' : pgTxt;
+                existing.pages = isJuz ? '20' : pgTxt;
                 existing.range = isJuz ? 'جزء كامل' : pgTxt;
                 existing.note = noteCtrl.text.trim();
                 existing.isJuz = isJuz;
@@ -1630,7 +1634,7 @@ class _TeacherStudentDetailScreenState
                     dayNum: dayNum,
                     surah: finalText,
                     range: isJuz ? 'جزء كامل' : pgTxt,
-                    pages: isJuz ? 'جزء كامل' : pgTxt,
+                    pages: isJuz ? '20' : pgTxt,
                     type: type,
                     grade: grade,
                     note: noteCtrl.text.trim(),
@@ -1904,33 +1908,298 @@ class _TeacherStudentDetailScreenState
                           ),
                           const SizedBox(height: 10),
 
-                          // Full Juz toggle pill
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: GestureDetector(
-                              onTap: () => setModal(() => isJuz = !isJuz),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isJuz
-                                      ? const Color(0xFFB08D57)
-                                      : Colors.black.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: const Text(
-                                  'تسميع جزء كامل',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w800,
+                          // Full Juz & Multi-Surah toggle buttons
+                          Row(
+                            children: [
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () => setModal(() {
+                                    isJuz = !isJuz;
+                                    if (isJuz) {
+                                      isMultiSurah = false;
+                                      surahCtrl.text = 'جزء $selectedJuz';
+                                      pagesCtrl.text = '20';
+                                    } else {
+                                      if (surahCtrl.text.startsWith('جزء ')) {
+                                        surahCtrl.clear();
+                                      }
+                                      if (pagesCtrl.text == '20') {
+                                        pagesCtrl.clear();
+                                      }
+                                    }
+                                  }),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 9,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isJuz
+                                          ? primaryBlue
+                                          : Colors.black.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: const Text(
+                                      'تسميع جزء كامل',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () => setModal(() {
+                                    isMultiSurah = !isMultiSurah;
+                                    if (isMultiSurah) {
+                                      isJuz = false;
+                                    }
+                                  }),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 9,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isMultiSurah
+                                          ? primaryBlue
+                                          : Colors.black.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: const Text(
+                                      'أكثر من سورة',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
+                          if (isJuz) ...[
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<int>(
+                                  value: selectedJuz,
+                                  isExpanded: true,
+                                  items: List.generate(
+                                    30,
+                                    (idx) => DropdownMenuItem(
+                                      value: idx + 1,
+                                      child: Text(
+                                        'الجزء ${idx + 1} (20 صفحة)',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFF142938),
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  onChanged: (v) {
+                                    if (v == null) return;
+                                    setModal(() {
+                                      selectedJuz = v;
+                                      surahCtrl.text = 'جزء $v';
+                                      pagesCtrl.text = '20';
+                                    });
+                                  },
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (isMultiSurah) ...[
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () async {
+                                      final qCtrl = TextEditingController();
+                                      final p = await showModalBottomSheet<String>(
+                                        context: ctx,
+                                        isScrollControlled: true,
+                                        backgroundColor: Colors.transparent,
+                                        builder: (sCtx) => StatefulBuilder(
+                                          builder: (sCtx, setS) {
+                                            final q = qCtrl.text.trim();
+                                            final list = QuranPages.surahs
+                                                .where((sr) => q.isEmpty || sr.name.contains(q) || sr.norm.contains(QuranPages.normalize(q)))
+                                                .toList();
+                                            return Container(
+                                              height: MediaQuery.of(sCtx).size.height * 0.65,
+                                              decoration: const BoxDecoration(
+                                                color: Colors.white,
+                                                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                                              ),
+                                              padding: const EdgeInsets.all(14),
+                                              child: Column(
+                                                children: [
+                                                  const Text('من سورة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF142938))),
+                                                  const SizedBox(height: 8),
+                                                  TextField(
+                                                    controller: qCtrl,
+                                                    onChanged: (_) => setS(() {}),
+                                                    decoration: InputDecoration(
+                                                      hintText: 'ابحث عن السورة...',
+                                                      filled: true,
+                                                      fillColor: const Color(0xFFF1F5F8),
+                                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 8),
+                                                  Expanded(
+                                                    child: ListView.builder(
+                                                      itemCount: list.length,
+                                                      itemBuilder: (_, i) => ListTile(
+                                                        title: Text(list[i].name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                                        onTap: () => Navigator.pop(sCtx, list[i].name),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      );
+                                      if (p != null) {
+                                        setModal(() {
+                                          fromSurahName = p;
+                                          if (toSurahName.isNotEmpty) {
+                                            final expr = 'من $fromSurahName إلى $toSurahName';
+                                            surahCtrl.text = expr;
+                                            final est = QuranPages.estimatePages(surahText: expr);
+                                            if (est != null && est > 0) {
+                                              pagesCtrl.text = QuranPages.formatPages(est);
+                                            }
+                                          } else {
+                                            surahCtrl.text = fromSurahName;
+                                          }
+                                        });
+                                      }
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      child: Text(
+                                        fromSurahName.isEmpty ? 'من سورة...' : 'من: $fromSurahName',
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF142938)),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () async {
+                                      final qCtrl = TextEditingController();
+                                      final p = await showModalBottomSheet<String>(
+                                        context: ctx,
+                                        isScrollControlled: true,
+                                        backgroundColor: Colors.transparent,
+                                        builder: (sCtx) => StatefulBuilder(
+                                          builder: (sCtx, setS) {
+                                            final q = qCtrl.text.trim();
+                                            final list = QuranPages.surahs
+                                                .where((sr) => q.isEmpty || sr.name.contains(q) || sr.norm.contains(QuranPages.normalize(q)))
+                                                .toList();
+                                            return Container(
+                                              height: MediaQuery.of(sCtx).size.height * 0.65,
+                                              decoration: const BoxDecoration(
+                                                color: Colors.white,
+                                                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                                              ),
+                                              padding: const EdgeInsets.all(14),
+                                              child: Column(
+                                                children: [
+                                                  const Text('إلى سورة', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: Color(0xFF142938))),
+                                                  const SizedBox(height: 8),
+                                                  TextField(
+                                                    controller: qCtrl,
+                                                    onChanged: (_) => setS(() {}),
+                                                    decoration: InputDecoration(
+                                                      hintText: 'ابحث عن السورة...',
+                                                      filled: true,
+                                                      fillColor: const Color(0xFFF1F5F8),
+                                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 8),
+                                                  Expanded(
+                                                    child: ListView.builder(
+                                                      itemCount: list.length,
+                                                      itemBuilder: (_, i) => ListTile(
+                                                        title: Text(list[i].name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                                        onTap: () => Navigator.pop(sCtx, list[i].name),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      );
+                                      if (p != null) {
+                                        setModal(() {
+                                          toSurahName = p;
+                                          if (fromSurahName.isNotEmpty) {
+                                            final expr = 'من $fromSurahName إلى $toSurahName';
+                                            surahCtrl.text = expr;
+                                            final est = QuranPages.estimatePages(surahText: expr);
+                                            if (est != null && est > 0) {
+                                              pagesCtrl.text = QuranPages.formatPages(est);
+                                            }
+                                          } else {
+                                            surahCtrl.text = toSurahName;
+                                          }
+                                        });
+                                      }
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      child: Text(
+                                        toSurahName.isEmpty ? 'إلى سورة...' : 'إلى: $toSurahName',
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF142938)),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: 12),
 
                           // 4-segment grades row: ممتاز | جيد جداً | جيد | مقبول
@@ -2751,6 +3020,7 @@ class _TeacherStudentDetailScreenState
       ),
     );
   }
+}
 
 
   void _openJuzPickerDialog(StudentModel st) {
@@ -2861,7 +3131,6 @@ class _TeacherStudentDetailScreenState
       ),
     );
   }
-}
 
 
 class _SmallCircleBtn extends StatelessWidget {

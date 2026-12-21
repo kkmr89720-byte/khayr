@@ -8,11 +8,13 @@ import '../core/app_state.dart';
 import '../core/config.dart';
 import '../core/ku_glass.dart';
 import '../core/ku_widgets.dart';
+import '../core/models.dart';
 import '../core/prayer_times.dart';
 import 'adhkar_screen.dart';
 import 'admin_screen.dart';
 import 'student_panel.dart';
 import 'teacher_screen.dart';
+import 'widget_config_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final AppState appState;
@@ -217,9 +219,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(14),
                         child: Image.asset(
-                          s.ramadanMode
-                              ? 'assets/icon_ramadan.png'
-                              : 'assets/icon.png',
+                          'assets/icon.png',
                           width: 56,
                           height: 56,
                         ),
@@ -357,7 +357,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(10),
                           child: Image.asset(
-                            'assets/icon_ramadan.png',
+                            'assets/icon.png',
                             width: 36,
                             height: 36,
                           ),
@@ -440,6 +440,34 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
               if (s.ramadanMode) const _RamadanLanternsOverlay(),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: SafeArea(
+                  top: false,
+                  child: KuFloatingNotchDock(
+                    activeIndex: 1,
+                    isDark: isDark,
+                    accentColor: KuGlass.slateHeader,
+                    onWidgetTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => WidgetConfigScreen(appState: s),
+                      ),
+                    ),
+                    onHomeTap: () {
+                      if (_tab != -1) setState(() => _tab = -1);
+                    },
+                    onBackTap: () {
+                      if (_tab != -1) {
+                        setState(() => _tab = -1);
+                      } else if (Navigator.of(context).canPop()) {
+                        Navigator.of(context).pop();
+                      }
+                    },
+                  ),
+                ),
+              ),
             ],
           ),
         ),

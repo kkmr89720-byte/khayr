@@ -7,6 +7,7 @@ import '../core/app_state.dart';
 import '../core/config.dart';
 import '../core/ku_glass.dart';
 import '../core/ku_widgets.dart';
+import 'widget_config_screen.dart';
 import '../core/models.dart';
 import '../core/quran_pages.dart';
 
@@ -505,7 +506,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     final headerColor = _themePrimary(isFemale, isDark);
     final cardColor = _themeCard(isFemale, isDark);
     final activePill = _themePillActive(isFemale);
-    const goldColor = Color(0xFFB39871);
+    const goldColor = KuGlass.slateBadge;
 
     final hifzList = st.recitations.where((r) => r.type == 'حفظ').toList();
     final revList = st.recitations.where((r) => r.type == 'مراجعة').toList();
@@ -708,36 +709,26 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                 ],
               ),
 
-              // Floating Home Button at Bottom Center
+              // Bottom Floating Notch Dock: ودجت | الرئيسية | رجوع
               Positioned(
-                bottom: 22,
                 left: 0,
                 right: 0,
-                child: Center(
-                  child: GestureDetector(
-                    onTap: () => Navigator.of(
-                      context,
-                    ).popUntil((route) => route.isFirst),
-                    child: Container(
-                      width: 58,
-                      height: 58,
-                      decoration: BoxDecoration(
-                        color: cardColor.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(18),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.18),
-                            blurRadius: 12,
-                            offset: const Offset(0, 5),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.home_outlined,
-                        color: Colors.white,
-                        size: 26,
+                bottom: 0,
+                child: SafeArea(
+                  top: false,
+                  child: KuFloatingNotchDock(
+                    activeIndex: 1,
+                    isDark: isDark,
+                    accentColor: isFemale ? KuGlass.femaleRose : KuGlass.slateHeader,
+                    onWidgetTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => WidgetConfigScreen(appState: widget.appState),
                       ),
                     ),
+                    onHomeTap: () => Navigator.of(
+                      context,
+                    ).popUntil((route) => route.isFirst),
+                    onBackTap: () => Navigator.of(context).pop(),
                   ),
                 ),
               ),
@@ -871,7 +862,141 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                   color: Colors.white.withValues(alpha: 0.90),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+              // Monthly summary: عدد الصفحات + الأجزاء المحفوظة بالشهر
+              Builder(builder: (_) {
+                double totalPages = 0;
+                for (final r in st.recitations) {
+                  if (r.isJuz) {
+                    totalPages += 20;
+                  } else {
+                    final parsed = double.tryParse(
+                      r.pages.replaceAll(RegExp(r'[^0-9.]'), ''),
+                    );
+                    if (parsed != null && parsed > 0) totalPages += parsed;
+                  }
+                }
+                final juzSaved = totalPages > 0 ? (totalPages / 20.0) : 0.0;
+                final todayNum = DateTime.now().day;
+                double todayPages = 0;
+                for (final r in st.recitations) {
+                  if (r.dayNum == todayNum) {
+                    if (r.isJuz) {
+                      todayPages += 20;
+                    } else {
+                      final parsed = double.tryParse(
+                        r.pages.replaceAll(RegExp(r'[^0-9.]'), ''),
+                      );
+                      if (parsed != null && parsed > 0) todayPages += parsed;
+                    }
+                  }
+                }
+                final pStr = totalPages == totalPages.roundToDouble()
+                    ? '${totalPages.round()}'
+                    : totalPages.toStringAsFixed(1);
+                final jStr = juzSaved.toStringAsFixed(1);
+                final tStr = todayPages == todayPages.roundToDouble()
+                    ? '${todayPages.round()}'
+                    : todayPages.toStringAsFixed(1);
+                return Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  pStr,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                Text(
+                                  'صفحات الشهر',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  jStr,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                Text(
+                                  'أجزاء الشهر',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.28),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Column(
+                              children: [
+                                Text(
+                                  tStr,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                Text(
+                                  'صفحات اليوم',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.92),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+              }),
+              const SizedBox(height: 14),
 
               // Color-changing Pin Button (Gold -> White with red/accent text when pinned!)
               SizedBox(
@@ -1363,6 +1488,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
       ],
     );
   }
+}
 
 
   Widget _buildJuzTab(StudentModel st, Color cardColor, bool isDark) {
@@ -1521,7 +1647,6 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
       ],
     );
   }
-}
 
 
 class _LegendDot extends StatelessWidget {

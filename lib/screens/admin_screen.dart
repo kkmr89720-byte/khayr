@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../core/app_state.dart';
 import '../core/config.dart';
 import '../core/ku_glass.dart';
+import 'infographic_dialog.dart';
 import '../core/models.dart';
 import '../core/notifications_service.dart';
 
@@ -31,6 +32,7 @@ class _AdminScreenState extends State<AdminScreen>
   final _ptReasonCtrl = TextEditingController();
   final _ptAmountCtrl = TextEditingController(text: '5');
   bool _ptBusy = false;
+  bool _infoYearly = false;
   int? _srvPingMs;
   bool _srvPinging = false;
   String _srvStatus = 'جاهز للفحص';
@@ -143,10 +145,10 @@ class _AdminScreenState extends State<AdminScreen>
         appBar: AppBar(
           backgroundColor: isDark
               ? const Color(0xFF0F2739)
-              : AppConfig.primaryBlue,
+              : const Color(0xFF5B7691),
           foregroundColor: Colors.white,
           elevation: 0,
-          title: const Text('الإدارة العامة'),
+          title: const Text('الإدارة العامة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
           actions: [
             IconButton(
               onPressed: () {
@@ -373,77 +375,168 @@ class _AdminScreenState extends State<AdminScreen>
           ),
         ),
         FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF5B7691)),
           onPressed: _createCircle,
           icon: const Icon(Icons.add),
           label: const Text('إضافة حلقة جديدة'),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
+        // Infographic top-5 row with Monthly / Yearly toggle
+        Card(
+          elevation: 0,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          margin: const EdgeInsets.only(bottom: 12),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'إنفوجرافيك أفضل 5 طلاب',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                      ),
+                    ),
+                    ChoiceChip(
+                      label: const Text('شهري'),
+                      selected: !_infoYearly,
+                      onSelected: (_) => setState(() => _infoYearly = false),
+                    ),
+                    const SizedBox(width: 6),
+                    ChoiceChip(
+                      label: const Text('سنوي'),
+                      selected: _infoYearly,
+                      onSelected: (_) => setState(() => _infoYearly = true),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF6E879D),
+                  ),
+                  onPressed: () => KuInfographicDialog.showTop5Global(
+                    context,
+                    circles: s.circles,
+                    isYearly: _infoYearly,
+                  ),
+                  icon: const Icon(Icons.auto_graph_rounded, size: 18),
+                  label: const Text('إنفوجرافيك أفضل 5 طلاب على مستوى الحلقات'),
+                ),
+              ],
+            ),
+          ),
+        ),
         for (final c in s.circles)
           Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
             margin: const EdgeInsets.only(bottom: 10),
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: c.isFemale
-                    ? AppConfig.femaleRose
-                    : AppConfig.primaryBlue,
-                child: Icon(
-                  Icons.menu_book_rounded,
-                  color: Colors.white,
-                ),
-              ),
-              title: Text(
-                c.name,
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              subtitle: Text(
-                '${c.students.length} طالب · ${c.schedule.isEmpty ? "بدون موعد" : c.schedule}',
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.people_outline_rounded),
-                    tooltip: 'إدارة وحذف طلاب الحلقة',
-                    onPressed: () => _manageCircleStudentsDialog(s, c),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.swap_horiz_rounded),
-                    tooltip: 'نقل طالب لحلقة أخرى',
-                    onPressed: () => _transferStudentDialog(s, c),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.edit_outlined),
-                    tooltip: 'تعديل اسم الحلقة',
-                    onPressed: () => _renameCircleDialog(s, c),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.red),
-                onPressed: () async {
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('حذف الحلقة'),
-                      content: Text('هل تريد حذف حلقة "${c.name}" نهائياً؟'),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, false),
-                          child: const Text('إلغاء'),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CircleAvatar(
+                        radius: 20,
+                        backgroundColor: c.isFemale
+                            ? const Color(0xFF8E435A)
+                            : const Color(0xFF5B7691),
+                        child: const Icon(
+                          Icons.menu_book_rounded,
+                          color: Colors.white,
+                          size: 20,
                         ),
-                        FilledButton(
-                          onPressed: () => Navigator.pop(ctx, true),
-                          child: const Text('حذف'),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              c.name,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              '${c.students.length} طالب · ${c.schedule.isEmpty ? "بدون موعد" : c.schedule}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF5B7083),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  );
-                  if (ok == true) {
-                    if (!await s.deleteCircleAdmin(c.id)) {
-                      _toast('تعذر الحذف، تحقق من الإنترنت');
-                    }
-                    if (mounted) setState(() {});
-                  }
-                },
-              ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Divider(height: 1),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.auto_graph_rounded, color: Color(0xFF5B7691)),
+                        tooltip: 'إنفوجرافيك أوائل الحلقة',
+                        onPressed: () => KuInfographicDialog.showCircleTop(
+                          context,
+                          circle: c,
+                          isYearly: _infoYearly,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.people_outline_rounded),
+                        tooltip: 'إدارة وحذف طلاب الحلقة',
+                        onPressed: () => _manageCircleStudentsDialog(s, c),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.swap_horiz_rounded),
+                        tooltip: 'نقل طالب لحلقة أخرى',
+                        onPressed: () => _transferStudentDialog(s, c),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.edit_outlined),
+                        tooltip: 'تعديل اسم الحلقة',
+                        onPressed: () => _renameCircleDialog(s, c),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline, color: Colors.red),
+                        onPressed: () async {
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: const Text('حذف الحلقة'),
+                              content: Text('هل تريد حذف حلقة "${c.name}" نهائياً؟'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('إلغاء'),
+                                ),
+                                FilledButton(
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: const Text('حذف'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (ok == true) {
+                            if (!await s.deleteCircleAdmin(c.id)) {
+                              _toast('تعذر الحذف: ${s.lastAdminError ?? "خطأ غير معروف"}');
+                            }
+                            if (mounted) setState(() {});
+                          }
+                        },
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -1193,6 +1286,139 @@ class _AdminScreenState extends State<AdminScreen>
       ],
     );
   }
+}
+
+class _ScheduleCard extends StatefulWidget {
+  final CircleModel circle;
+  final AppState appState;
+  const _ScheduleCard({required this.circle, required this.appState});
+
+  @override
+  State<_ScheduleCard> createState() => _ScheduleCardState();
+}
+
+class _ScheduleCardState extends State<_ScheduleCard> {
+  late List<int> _days;
+  TimeOfDay? _time;
+
+  @override
+  void initState() {
+    super.initState();
+    _days = List<int>.from(widget.circle.scheduleDays);
+    if (widget.circle.scheduleHour != null) {
+      _time = TimeOfDay(
+        hour: widget.circle.scheduleHour!,
+        minute: widget.circle.scheduleMinute ?? 0,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  widget.circle.name,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                Text(
+                  _time == null
+                      ? 'بدون وقت'
+                      : '${_time!.hour.toString().padLeft(2, '0')}:${_time!.minute.toString().padLeft(2, '0')}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: AppConfig.gold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: List.generate(7, (idx) {
+                final active = _days.contains(idx);
+                return FilterChip(
+                  selected: active,
+                  label: Text(
+                    AppConfig.arabicWeekdays[idx],
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  onSelected: (v) {
+                    setState(() {
+                      if (v) {
+                        _days.add(idx);
+                      } else {
+                        _days.remove(idx);
+                      }
+                    });
+                  },
+                );
+              }),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final picked = await showTimePicker(
+                      context: context,
+                      initialTime:
+                          _time ?? const TimeOfDay(hour: 16, minute: 0),
+                    );
+                    if (picked != null) setState(() => _time = picked);
+                  },
+                  icon: const Icon(Icons.access_time, size: 16),
+                  label: const Text('اختيار الوقت'),
+                ),
+                const Spacer(),
+                FilledButton(
+                  onPressed: () async {
+                    if (_time == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('اختر الوقت أولًا')),
+                      );
+                      return;
+                    }
+                    _days.sort();
+                    widget.circle.scheduleDays = List.from(_days);
+                    widget.circle.scheduleHour = _time!.hour;
+                    widget.circle.scheduleMinute = _time!.minute;
+                    final tStr =
+                        '${_time!.hour.toString().padLeft(2, '0')}:${_time!.minute.toString().padLeft(2, '0')}';
+                    final dStr = _days
+                        .map((i) => AppConfig.arabicWeekdays[i])
+                        .join('، ');
+                    widget.circle.schedule = dStr.isEmpty
+                        ? tStr
+                        : '$dStr · $tStr';
+                    await widget.appState.saveCircleAsAdmin(widget.circle);
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'تم حفظ موعد ${widget.circle.name} (تذكير قبل ساعة)',
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('حفظ الموعد'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   // TAB 2: POINTS MANAGEMENT (restored from Web aPanelPoints)
   Future<void> _adjustPoints(
@@ -1205,11 +1431,30 @@ class _AdminScreenState extends State<AdminScreen>
     final reason = _ptReasonCtrl.text.trim().isEmpty
         ? (delta >= 0 ? 'مكافأة نقاط' : 'خصم نقاط')
         : _ptReasonCtrl.text.trim();
+    final now = DateTime.now();
+    final dateStr =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 
     setState(() => _ptBusy = true);
-    final ok = await s.adjustPointsAdmin(circle.id, st, delta, reason);
-    if (!ok) {
-      _toast('تعذر حفظ النقاط على السيرفر، تحقق من الإنترنت');
+    final oldPoints = st.points;
+    st.points = (st.points + delta) < 0 ? 0 : (st.points + delta);
+    st.pointsHistory.add({
+      'delta': delta,
+      'reason': reason,
+      'date': dateStr,
+    });
+
+    final err = await s.adjustPointsAsAdmin(
+      circle: circle,
+      student: st,
+      delta: delta,
+      reason: reason,
+      dateStr: dateStr,
+    );
+    if (err != null) {
+      st.points = oldPoints;
+      if (st.pointsHistory.isNotEmpty) st.pointsHistory.removeLast();
+      _toast(err);
     } else {
       _toast(
         delta >= 0
@@ -1696,138 +1941,4 @@ class _AdminScreenState extends State<AdminScreen>
       ],
     );
   }
-}
-
-class _ScheduleCard extends StatefulWidget {
-  final CircleModel circle;
-  final AppState appState;
-  const _ScheduleCard({required this.circle, required this.appState});
-
-  @override
-  State<_ScheduleCard> createState() => _ScheduleCardState();
-}
-
-class _ScheduleCardState extends State<_ScheduleCard> {
-  late List<int> _days;
-  TimeOfDay? _time;
-
-  @override
-  void initState() {
-    super.initState();
-    _days = List<int>.from(widget.circle.scheduleDays);
-    if (widget.circle.scheduleHour != null) {
-      _time = TimeOfDay(
-        hour: widget.circle.scheduleHour!,
-        minute: widget.circle.scheduleMinute ?? 0,
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  widget.circle.name,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-                Text(
-                  _time == null
-                      ? 'بدون وقت'
-                      : '${_time!.hour.toString().padLeft(2, '0')}:${_time!.minute.toString().padLeft(2, '0')}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppConfig.gold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: List.generate(7, (idx) {
-                final active = _days.contains(idx);
-                return FilterChip(
-                  selected: active,
-                  label: Text(
-                    AppConfig.arabicWeekdays[idx],
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  onSelected: (v) {
-                    setState(() {
-                      if (v) {
-                        _days.add(idx);
-                      } else {
-                        _days.remove(idx);
-                      }
-                    });
-                  },
-                );
-              }),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final picked = await showTimePicker(
-                      context: context,
-                      initialTime:
-                          _time ?? const TimeOfDay(hour: 16, minute: 0),
-                    );
-                    if (picked != null) setState(() => _time = picked);
-                  },
-                  icon: const Icon(Icons.access_time, size: 16),
-                  label: const Text('اختيار الوقت'),
-                ),
-                const Spacer(),
-                FilledButton(
-                  onPressed: () async {
-                    if (_time == null) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('اختر الوقت أولًا')),
-                      );
-                      return;
-                    }
-                    _days.sort();
-                    widget.circle.scheduleDays = List.from(_days);
-                    widget.circle.scheduleHour = _time!.hour;
-                    widget.circle.scheduleMinute = _time!.minute;
-                    final tStr =
-                        '${_time!.hour.toString().padLeft(2, '0')}:${_time!.minute.toString().padLeft(2, '0')}';
-                    final dStr = _days
-                        .map((i) => AppConfig.arabicWeekdays[i])
-                        .join('، ');
-                    widget.circle.schedule = dStr.isEmpty
-                        ? tStr
-                        : '$dStr · $tStr';
-                    await widget.appState.saveCircleAsAdmin(widget.circle);
-                    if (!mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'تم حفظ موعد ${widget.circle.name} (تذكير قبل ساعة)',
-                        ),
-                      ),
-                    );
-                  },
-                  child: const Text('حفظ الموعد'),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
 }
