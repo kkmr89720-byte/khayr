@@ -22,17 +22,23 @@ class KuPalette {
   static const Color bgDarkC = Color(0xFF081018);
 
   // Ambient blurred blobs
-  static const Color blobBlue = Color(0xFF65879E);
-  static const Color blobGold = Color(0xFFC2A681);
+  static const Color blobBlue = Color(0xFF5B7691);
+  static const Color blobGold = Color(0xFF8C9FAE);
   static const Color blobSky = Color(0xFF8ED0EE);
 
   // Signature glossy gradient buttons
-  static const Color btnStudentA = Color(0xFF65879E);
-  static const Color btnStudentB = Color(0xFF4E7490);
-  static const Color btnGoldA = Color(0xFFC2A681);
-  static const Color btnGoldB = Color(0xFFAC8D66);
-  static const Color btnRoseA = Color(0xFFB45B73);
-  static const Color btnRoseB = Color(0xFF8C3B52);
+  static const Color btnStudentA = Color(0xFF5B7691);
+  static const Color btnStudentB = Color(0xFF6E879D);
+  static const Color btnGoldA = Color(0xFF70899F);
+  static const Color btnGoldB = Color(0xFF5B7691);
+  static const Color btnRoseA = Color(0xFF8E435A);
+  static const Color btnRoseB = Color(0xFF7C3A50);
+  // Exact calm slate-blue tokens (v18 — extracted from 144619/144620)
+  static const Color slateHeader = Color(0xFF5B7691);
+  static const Color slateHeaderMid = Color(0xFF637D96);
+  static const Color slateCard = Color(0xFF6E879D);
+  static const Color slateTab = Color(0xFF70899F);
+  static const Color slateBadge = Color(0xFF8C9FAE);
 
   static const Curve easeSnappy = Cubic(0.22, 1.0, 0.36, 1.0);
 

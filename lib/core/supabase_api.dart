@@ -251,22 +251,22 @@ class SupabaseApi {
     invalidateCaches();
   }
 
-  /// Adds or removes points for one student, on the server.
-  static Future<Map<String, dynamic>> adminAdjustPoints({
+  static Future<void> adminAdjustPoints({
     required String hash,
     required String circleId,
     required String studentId,
     required int delta,
     required String reason,
+    required String date,
   }) async {
-    final res = await rpc('admin_adjust_points', {
+    await rpc('admin_adjust_points', {
       'p_pass_hash': hash,
       'p_circle_id': circleId,
       'p_student_id': studentId,
       'p_delta': delta,
       'p_reason': reason,
     });
-    return res is Map ? Map<String, dynamic>.from(res) : {};
+    invalidateCaches();
   }
 
   static Future<void> adminDeleteArchive({

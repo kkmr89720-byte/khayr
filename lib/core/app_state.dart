@@ -20,6 +20,7 @@ class AppState extends ChangeNotifier {
   int adhkarEveningHour = 17;
   int adhkarEveningMinute = 0;
   bool isLoading = false;
+  String? lastAdminError;
   String syncLabel = 'غير متزامن';
 
   List<CircleModel> circles = [];
@@ -312,7 +313,7 @@ class AppState extends ChangeNotifier {
     ramadanMode = !ramadanMode;
     await _saveLocal();
     notifyListeners();
-    await RamadanIconService.applyRamadanIcon(ramadanMode);
+    await // Ramadan launcher icon switcher removed per user request (v18)
   }
 
   Future<void> markNotifSeen() async {
@@ -493,7 +494,8 @@ class AppState extends ChangeNotifier {
       await _rescheduleReminders();
       notifyListeners();
       return true;
-    } catch (_) {
+    } catch (e) {
+      lastAdminError = e.toString();
       return false;
     }
   }
@@ -650,6 +652,35 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<String?> adjustPointsAsAdmin({
+    required CircleModel circle,
+    required StudentModel student,
+    required int delta,
+    required String reason,
+    required String dateStr,
+  }) async {
+    if (directorPassHash == null || !adminLoaded) {
+      return 'جلسة الإدارة غير محمّلة — أعد تسجيل الدخول';
+    }
+    try {
+      await SupabaseApi.adminAdjustPoints(
+        hash: directorPassHash!,
+        circleId: circle.id,
+        studentId: student.id,
+        delta: delta,
+        reason: reason,
+        date: dateStr,
+      );
+      lastAdminError = null;
+      await _saveLocal();
+      notifyListeners();
+      return null;
+    } catch (e) {
+      lastAdminError = e.toString();
+      return 'فشل حفظ النقاط: $e';
+    }
+  }
+
   Future<bool> saveCircleAsAdmin(CircleModel circle) async {
     await _saveLocal();
     if (directorPassHash == null || !adminLoaded) return false;
@@ -768,41 +799,6 @@ class AppState extends ChangeNotifier {
       return false;
     }
     return pullAllAdminState();
-  }
-
-  Future<bool> adjustPointsAdmin(
-    String circleId,
-    StudentModel st,
-    int delta,
-    String reason,
-  ) async {
-    if (directorPassHash == null || !adminLoaded) return false;
-    try {
-      final res = await SupabaseApi.adminAdjustPoints(
-        hash: directorPassHash!,
-        circleId: circleId,
-        studentId: st.id,
-        delta: delta,
-        reason: reason,
-      );
-      final p = res['points'];
-      final fallback = st.points + delta;
-      st.points = p is num ? p.toInt() : (fallback < 0 ? 0 : fallback);
-      final now = DateTime.now();
-      st.pointsHistory.add({
-        'delta': delta,
-        'reason': reason.isEmpty
-            ? (delta >= 0 ? 'مكافأة نقاط' : 'خصم نقاط')
-            : reason,
-        'date':
-            '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}',
-      });
-      await _saveLocal();
-      notifyListeners();
-      return true;
-    } catch (_) {
-      return false;
-    }
   }
 
   Future<bool> deleteArchiveAdmin(String label) async {

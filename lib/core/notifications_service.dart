@@ -16,6 +16,7 @@ class NotificationsService {
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   static bool _initialized = false;
+  static String? lastError;
 
   static const int _circleIdStart = 1000;
   static const int _circleIdMax = 1099;
@@ -272,7 +273,8 @@ class NotificationsService {
             UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: matchComponents,
       );
-    } catch (_) {
+    } catch (e1) {
+      lastError = 'exact failed: $e1';
       try {
         await _plugin.zonedSchedule(
           id,
@@ -285,7 +287,11 @@ class NotificationsService {
               UILocalNotificationDateInterpretation.absoluteTime,
           matchDateTimeComponents: matchComponents,
         );
-      } catch (_) {}
+        lastError = null;
+      } catch (e2) {
+        lastError = 'inexact failed: $e2';
+        rethrow;
+      }
     }
   }
 
