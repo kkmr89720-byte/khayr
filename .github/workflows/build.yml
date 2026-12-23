@@ -243,8 +243,33 @@ jobs:
       - name: Quick code check (flutter analyze)
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      - name: Use Maven mirror (avoid 429)
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/mirror.gradle" <<'GRADLE'
+          def m = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          beforeSettings { s ->
+            s.pluginManagement.repositories {
+              maven { url = m }
+              google()
+              gradlePluginPortal()
+            }
+            s.dependencyResolutionManagement.repositories {
+              maven { url = m }
+              google()
+              mavenCentral()
+            }
+          }
+          GRADLE
+
       - name: Build release APK
-        run: flutter build apk --release --target-platform android-arm64 --no-tree-shake-icons
+        run: |
+          for i in 1 2 3 4; do
+            flutter build apk --release --target-platform android-arm64 --no-tree-shake-icons && exit 0
+            echo "Attempt $i failed, waiting..."
+            sleep $((i * 90))
+          done
+          exit 1
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
